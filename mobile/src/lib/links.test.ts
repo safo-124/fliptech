@@ -12,6 +12,8 @@ describe("appPath", () => {
     expect(appPath("/marketplace/seller/7")).toBe("/shop/7");
     expect(appPath("/learn/tema/tema-tailoring")).toBe("/course/tema/tema-tailoring");
     expect(appPath("/tema/tema-welding-centre")).toBe("/workshop/tema/tema-welding-centre");
+    // The review invitation opens the reviews screen.
+    expect(appPath("/tema/tema-welding-centre#reviews")).toBe("/reviews/tema/tema-welding-centre");
     expect(appPath("/training?trade=welding&area=tema&page=2")).toBe("/explore?trade=welding&area=tema");
     expect(appPath("/marketplace?q=bags")).toBe("/search?q=bags");
     expect(appPath("/")).toBe("/");

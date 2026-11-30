@@ -101,7 +101,7 @@ def _radius_from_query(params):
         OpenApiParameter(
             "sort",
             OpenApiTypes.STR,
-            description="best (default: best match), nearest, cheapest or soonest",
+            description="best (default: best match), nearest, cheapest, soonest or rated",
         ),
     ]
 )
@@ -453,6 +453,12 @@ def sort_providers(queryset, params):
     from django.db.models import F
 
     sort = params.get("sort") or "best"
+    if sort == "rated":
+        # Best rated: the average, then how many reviews back it; centres
+        # with none come last.
+        return queryset.order_by(
+            F("rating_average").desc(nulls_last=True), "-rating_count", "name", "pk"
+        )
     if sort == "cheapest":
         return queryset.order_by(F("lowest_fee").asc(nulls_last=True), "name", "pk")
     if sort == "soonest":

@@ -121,6 +121,7 @@ from marketplace.views import (
     StartSellingView,
     TrainerShopsView,
 )
+from providers import centre_reviews
 from providers.complaint_views import ComplaintCreateView
 from providers.dashboard import ProviderDashboardView, ProviderEnquiryListView
 from providers.learning import CourseDetailView, CourseListView, CourseSponsoredView
@@ -314,6 +315,26 @@ urlpatterns = [
     path("intakes/upcoming/", UpcomingIntakesView.as_view(), name="upcoming-intakes"),
     # The profile page reporting that it was opened, for the dashboard's
     # profile views. Before the router, which owns providers/<pk>/.
+    path(
+        "providers/<int:pk>/reviews/",
+        centre_reviews.CentreReviewsView.as_view(),
+        name="centre-reviews",
+    ),
+    path(
+        "trainer/reviews/",
+        centre_reviews.TrainerCentreReviewsView.as_view(),
+        name="trainer-centre-reviews",
+    ),
+    path(
+        "trainer/reviews/<int:review_id>/reply/",
+        centre_reviews.TrainerCentreReplyView.as_view(),
+        name="trainer-centre-reply",
+    ),
+    path(
+        "trainer/reviews/<int:review_id>/report/",
+        centre_reviews.TrainerCentreReportView.as_view(),
+        name="trainer-centre-report",
+    ),
     path(
         "providers/<int:pk>/viewed/",
         ProfileViewedView.as_view(),

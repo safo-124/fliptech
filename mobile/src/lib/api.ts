@@ -32,6 +32,8 @@ import type {
   UpcomingIntake,
   TradeOption,
   WorkshopDetail,
+  CentreReview,
+  CentreReviewPage,
   QuickItemInput,
   CreatedProduct,
 } from "./types";
@@ -179,6 +181,11 @@ export const api = {
   /** What a new product is filed under: one per category (lib/trade-choices). */
   tradeChoices: () => getJson<TradeOption[]>("/api/trades/choices/"),
   workshop: (area: string, slug: string) => getJson<WorkshopDetail>(`/api/providers/${area}/${slug}/`),
+  /** Trainees' reviews of a training centre, and whether this person may write one. */
+  centreReviews: (providerId: number, offset = 0) =>
+    getJson<CentreReviewPage>(`/api/providers/${providerId}/reviews/`, { offset: String(offset) }),
+  sendCentreReview: (providerId: number, body: { rating: number; praise: string[]; body: string }) =>
+    postJson<{ review: CentreReview }>(`/api/providers/${providerId}/reviews/`, body),
   enquire: (body: { phone: string; programme_id: number; intake_id?: number | null; trainee_name: string; message: string }) =>
     postJson<EnquiryConfirmation>("/api/enquiries/", body),
 

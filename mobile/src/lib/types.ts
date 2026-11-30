@@ -76,6 +76,8 @@ export type ProviderCard = {
   trade: Trade | null;
   lat: number;
   lng: number;
+  /** Trainees' stars (backend providers/centre_reviews.py); average null with none. */
+  rating?: { average: number | null; count: number };
 };
 
 export type TradeOption = {
@@ -542,4 +544,34 @@ export type UpcomingIntake = {
   area: string;
   area_slug: string;
   slug: string;
+};
+
+/** A trainee's review of a training centre (GET /api/providers/<id>/reviews/). */
+export type CentreReview = {
+  id: number;
+  name: string;
+  rating: number;
+  praise: { key: string; label: string }[];
+  body: string;
+  via_fliiptech: boolean;
+  reply: string;
+  replied_at: string | null;
+  created_at: string;
+};
+
+export type CentreReviewPage = {
+  summary: {
+    average: number | null;
+    count: number;
+    spread: Record<string, number>;
+    praise: { key: string; label: string; count: number }[];
+  };
+  results: CentreReview[];
+  next_offset: number | null;
+  praise_options: { key: string; label: string }[];
+  mine: CentreReview | null;
+  may_review: boolean;
+  reason: "" | "sign_in" | "own_centre" | "no_enquiry" | "too_soon";
+  reason_text: string;
+  ready_on: string | null;
 };

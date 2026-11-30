@@ -21,6 +21,7 @@ const SORTS = [
   { value: "nearest", label: "Nearest" },
   { value: "cheapest", label: "Cheapest" },
   { value: "soonest", label: "Starting soon" },
+  { value: "rated", label: "Best rated" },
 ] as const;
 
 /** Explore: workshops that teach a trade in person, with fees and intakes.

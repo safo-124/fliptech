@@ -674,7 +674,8 @@
     "duration": "Duration",
     "nextIntake": "Next intake",
     "askProvider": "Ask provider",
-    "notConfirmedRecently": "Not confirmed recently. Check the fee before you travel."
+    "notConfirmedRecently": "Not confirmed recently. Check the fee before you travel.",
+    "ratingLabel": "Rated {rating} out of 5 from {count, plural, one {# review} other {# reviews}}"
   },
   "SearchPage": {
     "metaTitle": "Find skills training near you in Ghana",
@@ -728,7 +729,8 @@
     "boardPlaces": "{count, plural, one {# place left} other {# places left}}",
     "boardOpen": "Places open",
     "heroCount": "{count, plural, one {# workshop} other {# workshops}} {coverage}",
-    "boardAll": "All intakes"
+    "boardAll": "All intakes",
+    "sortRated": "Best rated"
   },
   "MapView": {
     "clusterTitle": "{count} providers. Open to zoom in.",
@@ -3564,5 +3566,58 @@
     },
     "more": "The full marketplace terms:",
     "termsLink": "Marketplace terms"
+  },
+  "CentreReviews": {
+    "title": "What trainees say",
+    "loadFailed": "Reviews did not load. Refresh the page to try again.",
+    "none": "No reviews yet. Trainees who contacted this centre through Fliiptech can review it a week later.",
+    "seeMore": "See more reviews",
+    "ratingLabel": "{rating} out of 5 stars",
+    "count": "{count, plural, one {# review} other {# reviews}}",
+    "oftenMention": "Trainees often mention",
+    "signInReason": "Sign in to review this training centre.",
+    "signInToReview": "Sign in to write a review",
+    "readyOn": "You can review this centre from {date}, a week after you contacted it.",
+    "writeReview": "Write a review",
+    "editReview": "Change your review",
+    "howWas": "How was your training?",
+    "yourRating": "Your stars",
+    "star1": "Poor",
+    "star2": "Fair",
+    "star3": "Good",
+    "star4": "Very good",
+    "star5": "Excellent",
+    "whatGood": "What was good?",
+    "tapAny": "(tap any)",
+    "tellMore": "Tell others more",
+    "optional": "(optional)",
+    "privacy": "Shown with your first name and initial. Your phone number is never shown.",
+    "post": "Post review",
+    "cancel": "Cancel",
+    "thanks": "Thank you. Your review is up.",
+    "tryAgain": "That did not work. Try again.",
+    "viaFliiptech": "Contacted through Fliiptech",
+    "replyFromCentre": "Reply from the centre",
+    "noReviewsYet": "No reviews yet",
+    "reviewsLink": "{count, plural, one {# review} other {# reviews}}"
+  },
+  "TrainerReviews": {
+    "title": "Your reviews",
+    "count": "({count, plural, one {# review} other {# reviews}})",
+    "none": "No reviews yet. A week after a trainee contacts you through Fliiptech, we ask them how it went.",
+    "rules": "You can reply once to each review, and change your reply. You can't delete a review: if one breaks the rules, report it and Fliiptech staff will check it.",
+    "yourReply": "Your reply",
+    "reported": "Reported. Fliiptech staff will check it.",
+    "replyLabel": "Your reply",
+    "reportLabel": "What is wrong with this review",
+    "replyPlaceholder": "Thank the trainee, or explain calmly. Everyone can read this.",
+    "reportPlaceholder": "For example: this person never contacted us, or it has insults.",
+    "sendReply": "Post reply",
+    "sendReport": "Send to Fliiptech",
+    "cancel": "Cancel",
+    "reply": "Reply",
+    "changeReply": "Change reply",
+    "report": "Report",
+    "tryAgain": "That did not work. Try again."
   }
 }

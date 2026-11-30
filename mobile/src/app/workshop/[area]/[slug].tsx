@@ -12,12 +12,14 @@ import {
   PlayCircle,
   Shield,
   ShieldCheck,
+  Star as StarIcon,
 } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BackBar } from "@/components/BackBar";
 import { ProductCard } from "@/components/Cards";
+import { Stars } from "@/components/Stars";
 import { Button } from "@/components/Form";
 import { PhotoPager } from "@/components/PhotoPager";
 import { ErrorState, Skeleton } from "@/components/States";
@@ -101,6 +103,25 @@ export default function WorkshopScreen() {
               {w.area}, {w.region}
             </Text>
           </View>
+          {/* Trainees' stars; opens the reviews. */}
+          <Pressable
+            onPress={() => router.push(`/reviews/${area}/${slug}`)}
+            style={styles.row}
+            accessibilityRole="link"
+            hitSlop={8}
+          >
+            {w.rating?.count ? (
+              <>
+                <Stars value={w.rating.average ?? 0} size={15} />
+                <Text style={styles.ratingValue}>{w.rating.average?.toFixed(1)}</Text>
+                <Text variant="small">
+                  · {w.rating.count} {w.rating.count === 1 ? "review" : "reviews"}
+                </Text>
+              </>
+            ) : (
+              <Text variant="small">No reviews yet</Text>
+            )}
+          </Pressable>
 
           {/* Both badges, always, as on the website: "not visited" and "not
               registered" are real answers and are shown, or a visit and a
@@ -167,6 +188,11 @@ export default function WorkshopScreen() {
             </View>
           </Pressable>
         ) : null}
+
+        {/* ------------------------------------------------ what trainees say */}
+        <Section title="Reviews">
+          <ReviewsPreview providerId={w.id} area={area} slug={slug} />
+        </Section>
 
         {/* ------------------------------------------- what they sell, if any */}
         {shop.data?.results.length ? (
@@ -326,6 +352,41 @@ function ProgrammeCard({ programme, onEnquire }: { programme: Programme; onEnqui
   );
 }
 
+/** The newest review and the way to all of them or to write one. */
+function ReviewsPreview({ providerId, area, slug }: { providerId: number; area: string; slug: string }) {
+  const reviews = useQuery({
+    queryKey: ["centre-reviews", providerId, "preview"],
+    queryFn: () => api.centreReviews(providerId),
+  });
+  const first = reviews.data?.results[0];
+  return (
+    <>
+      {first ? (
+        <Pressable onPress={() => router.push(`/reviews/${area}/${slug}`)} style={styles.reviewCard} accessibilityRole="link">
+          <View style={styles.row}>
+            <Stars value={first.rating} size={14} />
+            <Text style={styles.ratingValue}>{first.name}</Text>
+          </View>
+          {first.body ? (
+            <Text numberOfLines={3} style={{ marginTop: space.xs }}>
+              {first.body}
+            </Text>
+          ) : null}
+          <Text style={styles.seeAll}>See all reviews</Text>
+        </Pressable>
+      ) : reviews.data ? (
+        <Text variant="small">No reviews yet.</Text>
+      ) : null}
+      <Button
+        label="Write a review"
+        tone="outline"
+        icon={<StarIcon size={18} color={colors.warn} fill={colors.warn} />}
+        onPress={() => router.push({ pathname: "/reviews/[area]/[slug]", params: { area, slug, write: "1" } })}
+      />
+    </>
+  );
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={styles.section}>
@@ -376,6 +437,9 @@ const TONES = {
 } as const;
 
 const styles = StyleSheet.create({
+  ratingValue: { fontFamily: fonts.bold, fontSize: 14, color: colors.foreground },
+  reviewCard: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.md },
+  seeAll: { marginTop: space.sm, fontFamily: fonts.bold, color: colors.brand },
   screen: { flex: 1, backgroundColor: colors.background },
   sheet: {
     marginTop: -24,

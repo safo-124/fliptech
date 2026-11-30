@@ -28,6 +28,7 @@ import {
   Clock3,
   ImageIcon,
   MapPin,
+  Star,
   WalletCards,
   type LucideIcon,
 } from "lucide-react";
@@ -164,6 +165,24 @@ export function ProviderCard({ provider }: { provider: ProviderCardData }) {
                   {distance ? ` · ${distance}` : ""}
                 </span>
               </p>
+              {/* Trainees' stars; nothing at all until there is a review. */}
+              {provider.rating?.count ? (
+                <p
+                  className="mt-1 flex items-center gap-1 text-xs sm:text-sm"
+                  aria-label={t("ratingLabel", {
+                    rating: provider.rating.average ?? 0,
+                    count: provider.rating.count,
+                  })}
+                >
+                  <Star aria-hidden="true" className="size-3.5 fill-[var(--color-warn)] text-[var(--color-warn)]" />
+                  <span aria-hidden="true" className="font-bold">
+                    {provider.rating.average?.toFixed(1)}
+                  </span>
+                  <span aria-hidden="true" className="text-[var(--color-muted-foreground)]">
+                    ({provider.rating.count})
+                  </span>
+                </p>
+              ) : null}
               {provider.trade ? (
                 <TradeChip
                   name={provider.trade.name}

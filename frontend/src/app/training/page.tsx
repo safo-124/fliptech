@@ -100,6 +100,7 @@ const SORTS = [
   ["nearest", "sortNearest"],
   ["cheapest", "sortCheapest"],
   ["soonest", "sortSoonest"],
+  ["rated", "sortRated"],
 ] as const;
 
 function SortLinks({ params }: { params: SearchParams }) {
