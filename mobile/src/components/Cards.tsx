@@ -193,6 +193,13 @@ export function WorkshopRow({ workshop, onPress }: { workshop: Workshop; onPress
             {workshop.area}, {workshop.region}
           </Text>
         </View>
+        {workshop.rating?.count ? (
+          <View style={styles.row} accessibilityLabel={`Rated ${workshop.rating.average} out of 5, ${workshop.rating.count} reviews`}>
+            <Star size={13} color={colors.warn} fill={colors.warn} />
+            <Text style={styles.rating}>{workshop.rating.average?.toFixed(1)}</Text>
+            <Text variant="small">({workshop.rating.count})</Text>
+          </View>
+        ) : null}
         <View style={styles.row}>
           <Text style={styles.price}>
             {workshop.lowest_fee ? `From ${cedis(workshop.lowest_fee)}` : "Fees on request"}

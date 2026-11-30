@@ -26,6 +26,8 @@ export const MAP_CLIENT_NAMESPACES = [
 /** The provider profile's save button. */
 export const PROFILE_CLIENT_NAMESPACES = [
   "SaveProviderButton",
+  // "What trainees say" (components/reviews/CentreReviews.tsx).
+  "CentreReviews",
 ] as const satisfies readonly ClientNamespace[];
 
 /**
@@ -100,6 +102,7 @@ export const TRAINER_CLIENT_NAMESPACES = [
   "TrainerCourse",
   "CourseStudio",
   "PayoutAccount",
+  "TrainerReviews",
   "TrainerAccount",
   "TrainerAccountNotice",
   "TrainerNav",

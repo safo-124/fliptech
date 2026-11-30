@@ -47,6 +47,7 @@ from .lifecycle import (
     suspend_complained_about,
 )
 from .models import (
+    CentreReview,
     Complaint,
     GovernmentStatus,
     IdNumberClash,
@@ -2070,4 +2071,32 @@ class IdNumberClashAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CentreReview)
+class CentreReviewAdmin(admin.ModelAdmin):
+    """Trainees' reviews of training centres. Hide one that breaks the rules
+    (it stays on record); "Reported" lists those a centre asked staff to see."""
+
+    list_display = ("provider", "name", "rating", "reported_at", "is_hidden", "created_at")
+    list_filter = ("is_hidden", "rating", ("reported_at", admin.EmptyFieldListFilter))
+    list_editable = ("is_hidden",)
+    search_fields = ("provider__name", "name", "body", "report_reason")
+    readonly_fields = (
+        "provider",
+        "author",
+        "enquiry",
+        "name",
+        "rating",
+        "praise",
+        "body",
+        "reply",
+        "replied_at",
+        "reported_at",
+        "report_reason",
+    )
+
+    def has_add_permission(self, request, obj=None):
+        # Written by trainees on the site, never here.
         return False

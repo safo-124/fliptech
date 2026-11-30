@@ -214,6 +214,8 @@ class ProviderListSerializer(serializers.ModelSerializer):
     lng = serializers.SerializerMethodField()
     listing_confirmed_on = serializers.DateTimeField(source="last_confirmed_at", read_only=True)
     is_stale = serializers.BooleanField(source="is_listing_stale", read_only=True)
+    # Trainees' stars: {"average": 4.6, "count": 23}, average null with none.
+    rating = serializers.SerializerMethodField()
 
     class Meta:
         model = Provider
@@ -237,7 +239,14 @@ class ProviderListSerializer(serializers.ModelSerializer):
             "lng",
             "listing_confirmed_on",
             "is_stale",
+            "rating",
         ]
+
+    @extend_schema_field(OpenApiTypes.OBJECT)
+    def get_rating(self, obj):
+        from .centre_reviews import card_rating
+
+        return card_rating(obj)
 
     @extend_schema_field(OpenApiTypes.OBJECT)
     def get_trade(self, obj):

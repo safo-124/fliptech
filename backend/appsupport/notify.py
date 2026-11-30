@@ -9,6 +9,7 @@ The rule for the SMS:
   the record people keep, app or not.
 * otherwise only when no app signed in to that number has checked in for
   two days. A phone that collects its notices is told there, for free.
+* "never" for an invitation (review a training centre): the app and email.
 
 The email: to the confirmed address of the account with that number, for
 every notice, so a person without the app (or while SMS cannot be relied
@@ -147,6 +148,9 @@ def notify(to, message, *, sms="auto", link="", send=None):
     title, body = _split(text)
     notice = Notice.objects.create(phone=phone, title=title[:80], body=body[:500], link=path[:300])
     emailed = _email(phone, title, body, path)
+    if sms == "never":
+        # An invitation, not news: the app and email only, never a paid text.
+        return True
     if sms == "always" or not app_is_active(phone):
         sent = (send or send_sms)(phone, message)
         Notice.objects.filter(pk=notice.pk).update(texted=True)

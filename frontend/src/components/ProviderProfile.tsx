@@ -38,6 +38,8 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 
 import { BeforeAfter } from "@/components/BeforeAfter";
+import { Stars } from "@/components/learn/Stars";
+import { CentreReviews } from "@/components/reviews/CentreReviews";
 import { FeeReceipt } from "@/components/FeeReceipt";
 import { ListenButton } from "@/components/ListenButton";
 import { ProviderLocationMap } from "@/components/ProviderLocationMap";
@@ -728,6 +730,7 @@ function initials(name: string) {
 export function ProviderProfile({ provider }: { provider: ProviderDetail }) {
   const t = useTranslations("ProviderProfile");
   const tFormat = useTranslations("Format");
+  const tReviews = useTranslations("CentreReviews");
   const locale = useLocale();
   // The hero should show the place, not a close-up of a gate: someone landing
   // here is still deciding whether this is a real workshop they can get to.
@@ -815,6 +818,26 @@ export function ProviderProfile({ provider }: { provider: ProviderDetail }) {
                 {provider.name}
               </h1>
             </div>
+            {/* Trainees' stars, linking to "What trainees say" further down. */}
+            <a
+              href="#reviews"
+              className="mt-3 inline-flex min-h-8 items-center gap-2 text-sm underline-offset-4 hover:underline"
+            >
+              {provider.rating?.count ? (
+                <>
+                  <Stars
+                    value={provider.rating.average ?? 0}
+                    label={tReviews("ratingLabel", { rating: provider.rating.average ?? 0 })}
+                  />
+                  <span className="font-bold">{provider.rating.average?.toFixed(1)}</span>
+                  <span className="text-[var(--color-muted-foreground)]">
+                    {tReviews("reviewsLink", { count: provider.rating.count })}
+                  </span>
+                </>
+              ) : (
+                <span className="text-[var(--color-muted-foreground)]">{tReviews("noReviewsYet")}</span>
+              )}
+            </a>
             <p className="mt-3 flex max-w-2xl items-start gap-2 text-sm leading-6 text-[var(--color-muted-foreground)] sm:text-base">
               <MapPin className="mt-1 size-4 shrink-0" aria-hidden="true" />
               <span>
@@ -878,6 +901,10 @@ export function ProviderProfile({ provider }: { provider: ProviderDetail }) {
           <Videos provider={provider} />
 
           <Location provider={provider} />
+
+          <ClientMessages namespaces={PROFILE_CLIENT_NAMESPACES}>
+            <CentreReviews providerId={provider.id} centreName={provider.name} />
+          </ClientMessages>
 
           <PhotoStrip
             photos={workPhotos}

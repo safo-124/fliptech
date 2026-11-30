@@ -49,6 +49,8 @@ export type ProviderCard = {
   lng: number;
   listing_confirmed_on: string | null;
   is_stale: boolean;
+  /** Trainees' stars (providers/centre_reviews.py); average null with no reviews. */
+  rating?: { average: number | null; count: number };
 };
 
 /** One workshop on the home page's map of Ghana (GET /api/providers/pins/). */

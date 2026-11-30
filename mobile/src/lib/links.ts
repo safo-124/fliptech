@@ -95,6 +95,10 @@ export function appPath(sitePath: string): string {
   }
   if (first === "map") return "/map";
   // /<area>/<workshop>: a workshop's page.
-  if (parts.length === 2 && !KNOWN_FIRST.has(first)) return `/workshop/${first}/${second}`;
+  if (parts.length === 2 && !KNOWN_FIRST.has(first)) {
+    // "How was <centre>?": the review invitation opens the reviews screen.
+    if (url.hash === "#reviews") return `/reviews/${first}/${second}`;
+    return `/workshop/${first}/${second}`;
+  }
   return `/web?path=${encodeURIComponent(`${url.pathname}${url.search}`)}`;
 }

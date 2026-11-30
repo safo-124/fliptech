@@ -22,6 +22,7 @@ from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.core.exceptions import ValidationError
 from django.core.files.storage import storages
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 from phonenumber_field.modelfields import PhoneNumberField
@@ -65,10 +66,15 @@ class ProviderQuerySet(models.QuerySet):
             )
             & available_places
         )
-        return self.annotate(
-            lowest_fee=models.Min("programmes__fee", filter=active),
-            shortest_duration_weeks=models.Min("programmes__duration_weeks", filter=active),
-            next_intake=models.Min("programmes__intakes__start_date", filter=upcoming),
+        from .centre_reviews import with_rating
+
+        # Stars and the number of reviews, by subquery (centre_reviews.py).
+        return with_rating(
+            self.annotate(
+                lowest_fee=models.Min("programmes__fee", filter=active),
+                shortest_duration_weeks=models.Min("programmes__duration_weeks", filter=active),
+                next_intake=models.Min("programmes__intakes__start_date", filter=upcoming),
+            )
         )
 
     def with_related(self):
@@ -1261,3 +1267,61 @@ class Complaint(TimeStampedModel):
     @property
     def is_urgent(self):
         return self.category in self.URGENT
+
+
+class CentreReview(TimeStampedModel):
+    """A trainee's stars and words about a training centre, and its reply.
+
+    Only somebody who contacted the centre through Fliiptech (an enquiry from
+    their own, signed-in phone number) can leave one, from a week after the
+    enquiry, one per person per centre (providers/centre_reviews.py). That is
+    what keeps a centre from reviewing itself from ten phones.
+    """
+
+    class Praise(models.TextChoices):
+        """The chips under the stars: what was good, in a tap."""
+
+        TEACHER = "teacher", "Good teacher"
+        HANDS_ON = "hands_on", "Hands-on practice"
+        GOT_WORK = "got_work", "Got work after"
+        FAIR_PRICE = "fair_price", "Fair price"
+        SAFE = "safe", "Safe workshop"
+        TOOLS = "tools", "Good tools"
+
+    provider = models.ForeignKey(Provider, on_delete=models.CASCADE, related_name="centre_reviews")
+    # The person who wrote it. Removing their account removes their review.
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="centre_reviews"
+    )
+    # The enquiry that let them review: "Contacted through Fliiptech".
+    enquiry = models.ForeignKey(
+        "enquiries.Enquiry",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="centre_reviews",
+    )
+    # Shown as "Kwame A.": never the phone number.
+    name = models.CharField(max_length=60)
+    rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)]
+    )
+    praise = models.JSONField(default=list, blank=True)
+    body = models.TextField(max_length=1000, blank=True)
+    # One public reply from the centre.
+    reply = models.TextField(max_length=1000, blank=True)
+    replied_at = models.DateTimeField(null=True, blank=True)
+    # The centre asked staff to look at it; staff decide whether to hide it.
+    reported_at = models.DateTimeField(null=True, blank=True)
+    report_reason = models.CharField(max_length=300, blank=True)
+    # Hidden by staff for breaking the rules; kept for the record.
+    is_hidden = models.BooleanField(default=False, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["provider", "author"], name="one_review_per_centre")
+        ]
+
+    def __str__(self):
+        return f"{self.rating}★ for {self.provider}"

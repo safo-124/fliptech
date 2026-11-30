@@ -29,3 +29,8 @@ class Command(BaseCommand):
         # is texted once for it (providers/intake_prompts.py).
         asked = ask_for_next_dates()
         self.stdout.write(f"Texted trainers for the next start date of {asked} course(s).")
+        # A week after an enquiry: "How was <centre>?" in the app and by email.
+        from providers.centre_reviews import invite_reviews
+
+        invited = invite_reviews()
+        self.stdout.write(f"Invited {invited} trainee(s) to review a training centre.")
