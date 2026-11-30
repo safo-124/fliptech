@@ -1,0 +1,640 @@
+{
+  "MarketTerms": {
+    "title": "Marketplace terms of sale",
+    "updated": "Draft, November 2026",
+    "intro": "These terms cover buying and selling on the {brand} Skills Hub marketplace. They are written in plain words. If anything here is unclear, contact us before you buy or sell.",
+    "who": {
+      "title": "Who you are buying from",
+      "body": "Every product is sold by the seller named on it, not by {brand}. {brand} lists the product, takes payment on the seller's behalf through Paystack when you use Buy now, and helps when something goes wrong. Sellers list their own products; our staff watch what goes up and take down anything that breaks the rules. You can pay a seller on the site only once staff have checked their ID, and a \"Verified maker\" badge means a member of staff also visited them."
+    },
+    "buying": {
+      "title": "Buying",
+      "body": "The price, any delivery fee and any discount are shown before you pay, and that total is what you are charged. You can pay with mobile money or a card through Paystack. You can also ask the seller a question and pay them directly; {brand} is then not part of the sale and cannot refund it."
+    },
+    "deposits": {
+      "title": "Made-to-order work and deposits",
+      "body": "For something made to order you pay the deposit shown at checkout to start the work. When the seller marks it ready, we text you to pay the balance. The seller hands it over once the balance is paid. If the seller cannot finish the work, contact us: we will help arrange a refund of the deposit."
+    },
+    "delivery": {
+      "title": "Collecting and delivery",
+      "body": "You choose to collect or to have it delivered. A delivery fee, when the seller sets one, is added at checkout; otherwise the seller agrees delivery with you by phone. The seller is responsible for getting it to you as agreed."
+    },
+    "problems": {
+      "title": "When something goes wrong",
+      "body": "If it never arrives, is damaged or is not what was described, use \"Something's wrong\" on your order page within 3 days of the handover, while we still hold your money. When buyer protection is on, the seller is not paid until you confirm you have it or 3 days pass after handover without a problem reported. The details are on our returns page, fliiptech.com/returns."
+    },
+    "refunds": {
+      "title": "Refunds",
+      "body": "If we agree with you that something went wrong, we refund you through Paystack to the way you paid. Refunds can take several working days to reach you. A change of mind is not covered, and made-to-order items cannot be returned once work has started unless they are faulty or not as agreed. See fliiptech.com/returns."
+    },
+    "sellers": {
+      "title": "For sellers",
+      "body": "You must describe products honestly, use your own photos, keep availability up to date, reply to buyers promptly and hand over what was paid for. Payments for Buy now go to your payout account through Paystack, less {brand}'s commission and Paystack's fee. We may take down a product or switch off a shop that breaks these terms, and we may hold or reverse a payment while a problem is looked at."
+    },
+    "banned": {
+      "title": "Things that cannot be sold",
+      "body": "Weapons, drugs and medicines, alcohol and tobacco, anything stolen or counterfeit, live animals, adult content, and anything illegal in Ghana. Report a product that breaks this and our staff will look at it."
+    },
+    "fees": {
+      "title": "Fees",
+      "body": "Buyers pay no fee to {brand}. Sellers pay {brand} a commission on goods sold with Buy now (not on delivery), and pay for boosts, the Shop plan, quote leads and verification visits only if they choose them. Prices are shown before anything is paid."
+    },
+    "privacy": {
+      "title": "Your details",
+      "body": "We share a buyer's name and phone number with the seller only to complete an order or answer a question. See our privacy policy for how we keep and use your information."
+    }
+  },
+  "Returns": {
+    "title": "Returns and refunds",
+    "updated": "November 2026",
+    "metaDescription": "How returns and refunds work on {brand}: your money is held until you have your item, and you have 3 days after collecting it to report a problem.",
+    "summary": "Your money waits until you have your item. Report a problem within 3 days of collecting it and, if it's faulty or not as described, you get your money back.",
+    "held": {
+      "title": "Your money waits until you have your item",
+      "body": "When you pay with Buy now, {brand} holds the money. The seller is paid only when you tap \"I've got it\" on your order page, or 3 days after they hand the item over if you report nothing. Check your item before you tap \"I've got it\": that tells us all is well, and the seller is paid straight away."
+    },
+    "window": {
+      "title": "Report a problem within 3 days",
+      "body": "Within 3 days of collecting your item (your order page shows the date), report it if:\n• it never reached you;\n• it is not what was described: the wrong item, size, colour or material;\n• it arrived damaged or does not work;\n• parts are missing, or it is fake.\nIf we agree, you get a full refund, including any delivery fee."
+    },
+    "how": {
+      "title": "How it works",
+      "body": "1. Tap \"Something's wrong\" on your order page and say what happened. Photos help.\n2. The seller has 48 hours to agree to a refund, offer a replacement, or explain.\n3. If you cannot agree, {brand} staff look at both sides and decide.\n4. If the item needs to come back, return it where you collected it, in the same condition and with all its parts. For a delivered item, the seller arranges collection at their own cost.\nA partial refund is fine when you both agree, for example for a small fault you are happy to keep."
+    },
+    "exceptions": {
+      "title": "Not returnable unless faulty or not as described",
+      "body": "• Made-to-order and custom items, once the work has started.\n• Opened personal-care items, such as soaps, creams and hair products.\n• Food.\n• Second-hand items sold as seen."
+    },
+    "changeOfMind": {
+      "title": "Change of mind",
+      "body": "A change of mind is not covered. Many sellers here are small makers, so look at the photos and description closely, ask the seller in a chat before you buy, and check the item when you collect it."
+    },
+    "refunds": {
+      "title": "Refunds",
+      "body": "Refunds go back to the mobile money number or card you paid with, through Paystack. They usually arrive within a few working days of the decision; your network or bank may take longer. There is no restocking fee."
+    },
+    "afterRelease": {
+      "title": "After the seller has been paid",
+      "body": "Once you tap \"I've got it\", or the 3 days pass, the seller is paid. If you then find a fault you could not have seen at handover, contact us within 7 days of collecting the item. We will ask the seller to put it right, but we cannot promise a refund once they have been paid."
+    },
+    "more": "The full marketplace terms:",
+    "termsLink": "Marketplace terms"
+  },
+  "Certificate": {
+    "notFound": "Certificate not found",
+    "metaTitle": "{name}: {course} certificate",
+    "metaDescription": "{name} finished the online course {course} on {brand}.",
+    "revokedTitle": "This certificate has been withdrawn.",
+    "revokedBody": "{brand} no longer stands behind it. Ask the holder about it.",
+    "genuine": "Genuine: issued by {brand} when every lesson was finished.",
+    "label": "Certificate for {name}",
+    "heading": "Certificate of completion",
+    "certifies": "This certifies that",
+    "completed": "has completed every lesson of the online course",
+    "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+    "hours": "{hours, plural, one {# hour} other {# hours}} of teaching",
+    "minutes": "{minutes, plural, one {# minute} other {# minutes}} of teaching",
+    "issued": "Issued",
+    "seal": "Checked course",
+    "checkCode": "Check code",
+    "qrLabel": "QR code that opens this page",
+    "print": "Print or save as PDF",
+    "share": "Share",
+    "copied": "Link copied",
+    "shareText": "I finished {course} on {brand}.",
+    "seeCourse": "See the course",
+    "about": "{brand} watches a workshop's first 3 lessons before they appear, and checks every later lesson soon after. A certificate shows the holder finished the online lessons; it is not a trade test or a licence."
+  },
+  "Privacy": {
+    "updated": "29 November 2026",
+    "contact": "",
+    "registered": false,
+    "eyebrow": "Your information",
+    "title": "Privacy policy",
+    "intro": "What {brand} collects when you use the website or the app, who can see it, and how to get it removed.",
+    "unfinished": {
+      "title": "This policy is not finished.",
+      "body": "A contact address for data requests has not been set yet, so there is no way to act on the rights described below. Do not treat this page as final until it is."
+    },
+    "sections": [
+      {
+        "id": "who-we-are",
+        "title": "Who we are",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "{brand} Skills Hub is run by {brand} Engineering Solutions. It helps people in Ghana find practical skills training, learn from online courses, and buy from local makers and shops. The website and the {brand} app are one service, and this policy covers both."
+          },
+          {
+            "kind": "p",
+            "text": "We are the data controller for the information described here. Ghana's Data Protection Act, 2012 (Act 843) governs how we handle it."
+          },
+          {
+            "kind": "note",
+            "when": "unregistered",
+            "lead": "Registration status:",
+            "text": "our registration with the Data Protection Commission is in progress and is not yet complete. We are telling you because the alternative is saying nothing and hoping nobody checks."
+          }
+        ]
+      },
+      {
+        "id": "what-we-collect",
+        "title": "What we collect",
+        "blocks": [
+          {
+            "kind": "p",
+            "lead": "If you only browse, search and watch free lessons, we collect nothing that identifies you.",
+            "text": "There are no analytics, advertising or tracking cookies, on the website or in the app. We count how many people opened a page each day without keeping who they were."
+          },
+          {
+            "kind": "h",
+            "text": "If you create an account"
+          },
+          {
+            "kind": "rows",
+            "rows": [
+              [
+                "Your phone number",
+                "How you sign in and how we text you. We confirm it with a one-time code"
+              ],
+              [
+                "Your email address",
+                "Asked for when you sign up with a password, so you can reset it. Also used for receipts"
+              ],
+              [
+                "A password",
+                "Stored scrambled, never in plain text. You can sign in with a code instead"
+              ],
+              [
+                "Your name",
+                "How shops and workshops see you. Only your first name shows on reviews and questions you post"
+              ],
+              [
+                "A photo",
+                "Optional. Only you see it"
+              ],
+              [
+                "Delivery addresses",
+                "Saved so checkout does not ask again"
+              ],
+              [
+                "Your education background",
+                "Entirely optional: school level, which school, what you studied, how far you got and in which year. It helps us suggest training that suits you. Leaving it blank changes nothing about what you can see or do"
+              ],
+              [
+                "WhatsApp or Telegram preference",
+                "Where you would rather a workshop contacted you"
+              ],
+              [
+                "What you save and follow",
+                "Saved products and workshops, shops you follow, saved searches and the alerts you asked for"
+              ]
+            ]
+          },
+          {
+            "kind": "h",
+            "text": "If you buy something"
+          },
+          {
+            "kind": "rows",
+            "rows": [
+              [
+                "Your name and phone number",
+                "On the order, so the seller can hand it over and you can find your orders"
+              ],
+              [
+                "Delivery address or collection",
+                "So the seller knows where it is going"
+              ],
+              [
+                "What you bought and paid",
+                "The order, the amount, whether you paid by card or mobile money, and Paystack's reference. Never your card number or PIN"
+              ],
+              [
+                "Problems you report",
+                "What you said went wrong, the seller's reply, and what we decided"
+              ],
+              [
+                "Reviews",
+                "Your stars and words, shown with your first name"
+              ]
+            ]
+          },
+          {
+            "kind": "h",
+            "text": "If you take an online course"
+          },
+          {
+            "kind": "rows",
+            "rows": [
+              [
+                "Your progress",
+                "Which lessons you watched and how far, so you can carry on and earn the certificate"
+              ],
+              [
+                "Questions and reviews",
+                "Shown under the lesson or on the course with your first name, and answered by the trainer"
+              ],
+              [
+                "Your certificate",
+                "The name you give for it, the course and the date. Anyone with its code can check it"
+              ],
+              [
+                "Course payments",
+                "What you paid, when, and Paystack's reference"
+              ]
+            ]
+          },
+          {
+            "kind": "h",
+            "text": "If you chat with a shop or a workshop"
+          },
+          {
+            "kind": "rows",
+            "rows": [
+              [
+                "Your messages",
+                "Kept so both of you can read the conversation again. Your phone number stays hidden; in a workshop chat you can choose to share it, and in a shop chat it cannot be shared"
+              ],
+              [
+                "Contact details typed into a shop chat",
+                "Checked as you send. A message with a phone number, an email address or a social media link is not sent and not kept. We count the tries, and a third try in a day puts the chat in front of staff"
+              ],
+              [
+                "Reports and blocks",
+                "When you report or block someone, what you told us"
+              ]
+            ]
+          },
+          {
+            "kind": "h",
+            "text": "If you send an enquiry to a workshop"
+          },
+          {
+            "kind": "rows",
+            "rows": [
+              [
+                "Your phone number",
+                "So the workshop can reply, and so we can confirm the number is real"
+              ],
+              [
+                "The course and intake you chose",
+                "So the workshop knows what you are asking about"
+              ],
+              [
+                "Your name and message",
+                "Both optional. Whatever you choose to type"
+              ],
+              [
+                "A reference code",
+                "So you can quote it on the phone"
+              ]
+            ]
+          },
+          {
+            "kind": "h",
+            "text": "If you sell, teach or list a workshop"
+          },
+          {
+            "kind": "rows",
+            "rows": [
+              [
+                "Your name, role and phone number",
+                "So we know who is responsible for the shop or the listing"
+              ],
+              [
+                "Your ID type, number and a photograph of it",
+                "So we can check a real person runs a real business before buyers pay it or trainees trust it. Our own server reads the text on the photograph to help staff check it; no outside service sees it"
+              ],
+              [
+                "Shop or workshop details",
+                "Name, description, address, landmark, location, photographs, videos, products, courses, fees and dates. Most of this becomes your public page"
+              ],
+              [
+                "Where your money goes",
+                "The bank or mobile money account your sales are paid to: the name on it and its last four digits. The full number is kept by Paystack, not by us"
+              ],
+              [
+                "What you agreed to, and when",
+                "That your details are accurate, that we may visit, and that we may hold your details"
+              ]
+            ]
+          },
+          {
+            "kind": "h",
+            "text": "If you use the app"
+          },
+          {
+            "kind": "rows",
+            "rows": [
+              [
+                "Your location",
+                "Only when you ask for results near you, and only if you allow it. See “Your location” below"
+              ],
+              [
+                "Photos and the camera",
+                "Only when you choose a photo or take one, for your account, a product or your workshop"
+              ],
+              [
+                "Notifications",
+                "The app checks our server for new messages, orders and alerts, and shows them itself. No advertising, and no outside notification service"
+              ],
+              [
+                "Crash reports",
+                "If the app breaks, it sends us the error, the screen, the app version and the phone model, with your account if you are signed in. They come to our own server, not an outside service"
+              ],
+              [
+                "Your sign-in",
+                "A key kept in the phone's secure storage. We keep a scrambled copy and the phone's name, and can switch it off from our side"
+              ]
+            ]
+          },
+          {
+            "kind": "h",
+            "text": "Technical records"
+          },
+          {
+            "kind": "rows",
+            "rows": [
+              [
+                "One-time code records",
+                "The code itself is stored scrambled, never in plain text. We keep the time it was sent, whether it worked, and the internet address that asked for it — this is what stops someone running up an SMS bill on your number"
+              ],
+              [
+                "Cookies",
+                "On the website: a sign-in cookie your browser cannot read from JavaScript, a security cookie that stops other websites acting as you, and one that remembers your language if you choose one. Nothing else"
+              ],
+              [
+                "Kept on your own device",
+                "Recent searches, unfinished drafts, a key to your basket and, before you sign in, your lesson progress. These stay in your browser or the app"
+              ],
+              [
+                "Server logs",
+                "Ordinary records of requests to our server, including the address asked for and your internet address, kept for troubleshooting and overwritten as they fill up"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "never",
+        "title": "What we never collect",
+        "blocks": [
+          {
+            "kind": "list",
+            "items": [
+              {
+                "lead": "Identity documents from buyers and learners.",
+                "text": "We ask sellers and workshop owners for ID because they take money and are listed publicly. We never ask a buyer or a trainee for one."
+              },
+              {
+                "lead": "Card numbers and mobile money PINs.",
+                "text": "You type them on Paystack's payment page, not ours. We get back only whether the payment worked, the amount and a reference."
+              },
+              {
+                "lead": "Your contacts, or where you go.",
+                "text": "The app does not read your contacts, and it never follows your location in the background."
+              },
+              {
+                "lead": "Your activity anywhere else.",
+                "text": "No advertising networks, no social media trackers, no data brokers."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "who-sees",
+        "title": "Who can see what",
+        "blocks": [
+          {
+            "kind": "rows",
+            "rows": [
+              [
+                "Public, to anyone",
+                "Shop and workshop pages with their photographs, videos, products and courses; reviews and lesson questions with the writer's first name; and a certificate's name, course and date, to anyone with its code"
+              ],
+              [
+                "The seller you buy from",
+                "Your name, phone number and delivery address, to hand the order over. You see the seller's number on the order too"
+              ],
+              [
+                "The workshop you enquired with",
+                "Your phone number, the course you asked about, and your name and message if you gave them"
+              ],
+              [
+                "Makers you ask for a quote",
+                "What you need, straight away. Your name and phone number only to the few who unlock it, at most five"
+              ],
+              [
+                "The other side of a chat",
+                "Your name and your messages. Not your phone number, unless you share it in a workshop chat"
+              ],
+              [
+                "Never public",
+                "Identity documents and how we checked them, phone numbers, email addresses, payout accounts, chats, enquiry messages, and anything about your education"
+              ],
+              [
+                "Our staff",
+                "Only what their role allows. A chat is opened only beside a report about it, and only by the one role allowed to read chats. A staff member can open your learner dashboard to help you, but only through a session that is logged, recorded against their name, and expires by itself after thirty minutes"
+              ],
+              [
+                "Codes passed on by hand",
+                "When a text cannot be sent automatically, a member of staff with permission may pass your sign-in code on by hand. The code is wiped once it expires"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "Identity documents and verification evidence are kept in storage the web server cannot reach at all. There is no address that serves them, even to someone who guesses one."
+          }
+        ]
+      },
+      {
+        "id": "location",
+        "title": "Your location",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "When you ask for results near you, on the website or in the app, your browser or phone asks your permission first. If you allow it, a rough position, rounded to within about a hundred metres, goes to our server with that search so the results can be sorted by distance."
+          },
+          {
+            "kind": "p",
+            "text": "It is not saved with your account or your searches. It does appear in the server logs described above, until they are overwritten."
+          },
+          {
+            "kind": "p",
+            "text": "Photographs and videos uploaded to the site or the app have the location the phone recorded in them removed before they are stored."
+          }
+        ]
+      },
+      {
+        "id": "where",
+        "title": "Where your information is kept",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Our server is with Hetzner in Finland, inside the European Union. That means your information leaves Ghana. We use European hosting because it is more reliable and cheaper than the alternatives, and the European Union has data protection rules at least as strict as Ghana's — but you should know where your details actually sit."
+          }
+        ]
+      },
+      {
+        "id": "others",
+        "title": "Who else handles it",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "We share as little as possible, and only to make something work that you asked for."
+          },
+          {
+            "kind": "rows",
+            "rows": [
+              [
+                "Paystack",
+                "Takes card and mobile money payments, and pays sellers and trainers. It receives the amount, your email address (or, if you have none, an address made from your phone number) and the payment details you type on its page"
+              ],
+              [
+                "A text message company",
+                "Receives your phone number and the text, to send you a code or an update about an order, a chat or an alert"
+              ],
+              [
+                "Google (Gmail)",
+                "Delivers our emails, such as password resets and email confirmations, so it handles your email address and the message"
+              ],
+              [
+                "WhatsApp (Meta)",
+                "Only if you choose to continue an enquiry on WhatsApp. That conversation happens on WhatsApp and is covered by their terms, not ours"
+              ],
+              [
+                "OpenStreetMap",
+                "Supplies the map pictures. When a map shows, your browser or phone fetches them from OpenStreetMap's servers, which see your internet address but not who you are"
+              ],
+              [
+                "YouTube (Google)",
+                "Teaching videos are stored and played on our own server. A few added before that still play from YouTube. Nothing is loaded from YouTube until you press play on one of those; from then, YouTube's own terms cover that video"
+              ],
+              [
+                "Error monitoring",
+                "If enabled, it is configured not to send personal information — no phone numbers, no names, no internet addresses"
+              ],
+              [
+                "File storage",
+                "Photographs, videos and documents are on our own server today. If we move them to a storage company, this page will name it first"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "We do not sell your information, and we do not share it for advertising. The app gets its updates and its notifications from our own server, not from an outside service."
+          },
+          {
+            "kind": "p",
+            "text": "Results are ordered by distance or by how well they match. Shops and workshops can pay to be shown higher, and every paid place is labelled Sponsored."
+          }
+        ]
+      },
+      {
+        "id": "how-long",
+        "title": "How long we keep it",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Your account and its history stay until you delete it. Shops and workshop pages stay while they are with us."
+          },
+          {
+            "kind": "p",
+            "text": "A few things go by themselves: photographs taken for a product that was never saved go after a day, a code passed on by hand is wiped once it expires, and the server logs are overwritten as they fill up."
+          },
+          {
+            "kind": "p",
+            "text": "Money records stay after an account is deleted: an order, a course sale or a payment. They are a receipt for the other side, the record Paystack settles refunds and disputes against, and part of our accounts, so they keep the name and phone number on the order."
+          },
+          {
+            "kind": "p",
+            "text": "We should be straight with you about one thing: apart from those, we do not yet delete old records automatically on a fixed schedule. Removing your information today depends on you deleting your account or asking us, and on us acting on it — which we will. Setting proper retention periods is work we have not finished."
+          }
+        ]
+      },
+      {
+        "id": "your-rights",
+        "title": "Your rights, and what actually happens",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Under Act 843 you can ask to see what we hold about you, correct it, or have it deleted. Two things are worth explaining plainly, because they are not the same."
+          },
+          {
+            "kind": "h",
+            "text": "Deleting your account"
+          },
+          {
+            "kind": "p",
+            "text": "You can do this yourself, from your account page on the website or under Me in the app. It deletes your login; your name, email, photo and addresses; what you saved and followed; your course progress, certificates, reviews and questions; and your shop or workshop, with its products, photographs, videos and chats."
+          },
+          {
+            "kind": "p",
+            "text": "Some things stay, no longer linked to your account: orders and payments, as described above; enquiries and enrolments you sent to workshops, which are their records too; and your chats with shops and workshops, which they keep as a closed account they can read but not reply to."
+          },
+          {
+            "kind": "h",
+            "text": "Asking us to erase your personal data"
+          },
+          {
+            "kind": "p",
+            "text": "This goes further. On top of deleting the account, we remove your name and anything you wrote from every enquiry and enrolment on your number, and delete the verification-code log for it."
+          },
+          {
+            "kind": "note",
+            "lead": "What we cannot remove on our own:",
+            "text": "your phone number stays on the orders, enquiries and enrolments held by the sellers and workshops you dealt with, because those are their records too. If you want it gone from those, tell us and we will work through it with you rather than pretend a button solves it."
+          }
+        ]
+      },
+      {
+        "id": "security",
+        "title": "Keeping it safe",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "The website and the app talk to our server only over an encrypted connection. Passwords and one-time codes are stored scrambled, codes expire in minutes, and repeated wrong passwords lock an account out. The website's sign-in cookie cannot be read by JavaScript, and the app keeps its sign-in in the phone's secure storage. Identity documents sit outside the area the web server can serve from at all."
+          },
+          {
+            "kind": "p",
+            "text": "No system is perfect. If you think something has gone wrong with your information, tell us and we will look."
+          }
+        ]
+      },
+      {
+        "id": "contact",
+        "title": "Contacting us",
+        "blocks": [
+          {
+            "kind": "p",
+            "when": "contact",
+            "text": "For any request about your information — to see it, correct it or delete it — contact {contact}. Tell us the phone number you used, so we can find your records."
+          },
+          {
+            "kind": "note",
+            "when": "noContact",
+            "warn": true,
+            "text": "A contact address for data requests has not been published yet. Until it is, this policy describes rights you have no practical way to exercise, which we do not consider acceptable and are fixing."
+          },
+          {
+            "kind": "p",
+            "text": "If you are not satisfied with how we answer, you can complain to Ghana's Data Protection Commission."
+          }
+        ]
+      },
+      {
+        "id": "changes",
+        "title": "Changes to this policy",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "If we start collecting something new, or share it with someone new, we will change this page first and update the date at the top. This policy was last updated on {updated}."
+          }
+        ]
+      }
+    ]
+  }
+}

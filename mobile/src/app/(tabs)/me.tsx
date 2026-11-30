@@ -3,7 +3,7 @@ import Constants from "expo-constants";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router, type Href } from "expo-router";
-import { Bell, BellRing, BookOpen, Camera, ChevronRight, FileText, Heart, Inbox, KeyRound, Languages, LogOut, MessageSquare, Package, Settings, ShieldCheck, Store, Trash2, UserRound, Video, Wallet, type LucideIcon } from "lucide-react-native";
+import { Bell, BellRing, BookOpen, Camera, ChevronRight, FileText, Heart, Inbox, KeyRound, Languages, LogOut, MessageSquare, Package, RotateCcw, Settings, ShieldCheck, Store, Trash2, UserRound, Video, Wallet, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
 
@@ -62,9 +62,12 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     rows: [
       { icon: Settings, label: "Settings and data saver", to: "/settings" },
       { icon: KeyRound, label: "Password", to: "/change-password", signedIn: true, accountOnly: true },
-      { icon: Languages, label: "Language", site: "/language" },
-      { icon: ShieldCheck, label: "Privacy", site: "/privacy" },
-      { icon: FileText, label: "Marketplace terms", site: "/marketplace/terms" },
+      // The app's own pages of the website's words (content/), typed as
+      // routes by hand until the next `expo start` lists the new screens.
+      { icon: Languages, label: "Language", to: "/language" as Href },
+      { icon: ShieldCheck, label: "Privacy", to: "/privacy" as Href },
+      { icon: FileText, label: "Marketplace terms", to: "/terms" as Href },
+      { icon: RotateCcw, label: "Returns and refunds", to: "/returns" as Href },
     ],
   },
 ];

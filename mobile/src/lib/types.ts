@@ -192,15 +192,22 @@ export type CourseDetail = {
 
 export type LessonProgressRow = { position: number; furthest: number; completed: boolean };
 
+/** A course certificate. See backend courses/learner.py, certificate_payload. */
 export type Certificate = {
   code: string;
   trainee_name: string;
   course_name: string;
+  area_name: string;
+  trade_name: string;
   lessons: number;
+  total_seconds: number;
   issued_at: string;
   is_revoked: boolean;
   path: string;
 };
+
+/** What anyone checking a certificate's code sees, with the course's site path. */
+export type CertificateCheck = Certificate & { course_path: string };
 
 /** What this signed-in phone may watch of a course. See backend courses/views.py. */
 export type CourseAccess = {

@@ -36,6 +36,14 @@ export function shortDate(iso: string | null | undefined): string {
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
 }
 
+/** "16 September 2026", as a certificate prints it. */
+export function longDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
 /**
  * "Zongo Junction road" + "Madina" as "Zongo Junction road, Madina", but an
  * address that already ends with its area ("Zongo Junction road, Madina")

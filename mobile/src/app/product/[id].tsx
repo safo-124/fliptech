@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { GraduationCap, Handshake, MessageSquare, Minus, Plus, ShieldCheck, Store, Zap } from "lucide-react-native";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -289,7 +289,7 @@ export default function ProductScreen() {
                       <Text
                         variant="small"
                         style={styles.returnsLink}
-                        onPress={() => router.push({ pathname: "/web", params: { path: "/returns" } })}
+                        onPress={() => router.push("/returns" as Href)}
                         accessibilityRole="link"
                       >
                         Returns

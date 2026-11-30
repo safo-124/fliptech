@@ -5,6 +5,7 @@ import type {
   HeroShop,
   SiteSearch,
   BasketPrice,
+  CertificateCheck,
   Bundle,
   ChatReportReason,
   ChatSummary,
@@ -194,6 +195,8 @@ export const api = {
       { position, watched },
     ),
   myCourses: () => getJson<{ results: MyCourse[]; signed_in: boolean }>("/api/learn/mine/"),
+  /** A certificate as anyone checking its code sees it; 404 for a code that was never issued. */
+  certificate: (code: string) => getJson<CertificateCheck>(`/api/certificates/${encodeURIComponent(code)}/`),
   /** Tell staff a lesson video breaks the guidelines. A second report from the same person replaces the first. */
   reportVideo: (video: number, reason: string, note: string) =>
     postJson<{ reported: boolean }>(`/api/videos/${video}/report/`, { reason, note }),

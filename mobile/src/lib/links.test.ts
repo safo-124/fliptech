@@ -17,8 +17,16 @@ describe("appPath", () => {
     expect(appPath("/")).toBe("/");
   });
 
+  it("opens the app's own copies of the policies, certificates and the language page", () => {
+    expect(appPath("/privacy")).toBe("/privacy");
+    expect(appPath("/returns")).toBe("/returns");
+    expect(appPath("/marketplace/terms")).toBe("/terms");
+    expect(appPath("/language/tw")).toBe("/language");
+    expect(appPath("/certificates/AB12CD34")).toBe("/certificate/AB12CD34");
+  });
+
   it("opens anything else on the website, inside the app", () => {
-    expect(appPath("/privacy")).toBe("/web?path=%2Fprivacy");
+    expect(appPath("/certificates")).toBe("/web?path=%2Fcertificates");
     expect(appPath("/trainer/join?new=1")).toBe("/web?path=%2Ftrainer%2Fjoin%3Fnew%3D1");
   });
 });

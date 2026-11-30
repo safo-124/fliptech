@@ -125,6 +125,11 @@ export default function RootLayout() {
               <Stack.Screen name="inbox/[id]" />
               <Stack.Screen name="notices" />
               <Stack.Screen name="settings" />
+              <Stack.Screen name="privacy" />
+              <Stack.Screen name="terms" />
+              <Stack.Screen name="returns" />
+              <Stack.Screen name="language" />
+              <Stack.Screen name="certificate/[code]" />
               <Stack.Screen name="web" options={{ animation: "none" }} />
             </Stack>
             <AppServices />

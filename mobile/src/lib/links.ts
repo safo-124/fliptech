@@ -4,8 +4,8 @@
  * Used for three things: a tapped notification (its link is a site path),
  * an https link to the site opened from WhatsApp or SMS (Android App Links,
  * see +native-intent.tsx), and anything else that hands the app a site path.
- * Anything the app has no screen for (privacy, joining as a trainer, the
- * back office) opens the website inside the app (the /web screen).
+ * Anything the app has no screen for yet (joining as a trainer, the back
+ * office) opens the website inside the app (the /web screen).
  */
 
 const KNOWN_FIRST = new Set([
@@ -21,6 +21,7 @@ const KNOWN_FIRST = new Set([
   "map",
   "marketplace",
   "privacy",
+  "returns",
   "search",
   "sell",
   "trades",
@@ -45,6 +46,11 @@ export function appPath(sitePath: string): string {
   const [first, second, third] = parts;
 
   if (!parts.length) return "/";
+  // The policies, a certificate and the language page: the app's own copies.
+  if (first === "privacy") return "/privacy";
+  if (first === "returns") return "/returns";
+  if (first === "language") return "/language";
+  if (first === "certificates" && second) return `/certificate/${encodeURIComponent(second)}`;
   // The business inbox: a shop's and a workshop's chats. The texts and
   // notices about a new message link here.
   if (first === "inbox") return second && /^\d+$/.test(second) ? `/inbox/${second}` : "/inbox";
@@ -58,6 +64,7 @@ export function appPath(sitePath: string): string {
     return "/seller";
   }
   if (first === "marketplace") {
+    if (second === "terms") return "/terms";
     if (second === "order" && third) return `/order/${third}`;
     if (second === "seller" && third) return `/shop/${third}`;
     // The basket, and the old per-seller bag and checkout links to it.

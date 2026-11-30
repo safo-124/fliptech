@@ -1,6 +1,6 @@
 import { useEvent, useEventListener } from "expo";
 import { Image } from "expo-image";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useVideoPlayer, VideoView, type VideoSource as PlayerSource } from "expo-video";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, CircleCheck, CirclePlay, CloudDownload, Flag, Lock, MapPin, ExternalLink, Trash, UserRound } from "lucide-react-native";
@@ -23,7 +23,7 @@ import { SITE_URL } from "@/lib/config";
 import { dataSaving } from "@/lib/datasaver";
 import { mediaUrl, photoUrl } from "@/lib/media";
 import { forgetLesson, saveLesson, savedLesson } from "@/lib/offline";
-import { openOnSite } from "@/lib/open";
+import { appPath } from "@/lib/links";
 import { payOnPaystack } from "@/lib/pay";
 import { token } from "@/lib/session";
 import { sellsBundle, sellsCourses } from "@/lib/store-rules";
@@ -268,7 +268,7 @@ export default function CourseScreen() {
 
             {access.data?.certificate ? (
               <Pressable
-                onPress={() => void openOnSite(access.data!.certificate!.path)}
+                onPress={() => router.push(appPath(access.data!.certificate!.path) as Href)}
                 style={[styles.card, styles.certificate]}
                 accessibilityRole="link"
               >

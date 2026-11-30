@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { BadgeCheck, CloudOff, Handshake, ShieldCheck, Star, Store, Truck } from "lucide-react-native";
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button, Field, FormError } from "@/components/Form";
@@ -16,7 +16,6 @@ import { Text } from "@/components/Text";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { groupFor, useBasket } from "@/lib/basket";
-import { SITE_URL } from "@/lib/config";
 import { cedis } from "@/lib/format";
 import { useOnline } from "@/lib/online";
 import { payOnPaystack } from "@/lib/pay";
@@ -267,7 +266,7 @@ export default function CheckoutScreen() {
                     us and you get it back.
                   </Text>
                   <Pressable
-                    onPress={() => void Linking.openURL(`${SITE_URL}/marketplace/terms#refunds`)}
+                    onPress={() => router.push("/returns" as Href)}
                     accessibilityRole="link"
                     style={{ minHeight: 44, justifyContent: "center" }}
                   >
