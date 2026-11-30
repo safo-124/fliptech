@@ -40,7 +40,10 @@ def test_a_kind_matches_whole_words_in_the_name(client, area, sent):  # noqa: F8
 @pytest.mark.django_db
 def test_a_kind_also_matches_its_trades_and_categories(client, area, sent):  # noqa: F811
     seller = ready_seller(client, area, sent)
-    food = TradeCategory.objects.create(name="Hospitality", slug="hospitality-culinary")
+    # The category is made by catalog migration 0008 on a fresh database.
+    food, _created = TradeCategory.objects.get_or_create(
+        slug="hospitality-culinary", defaults={"name": "Hospitality"}
+    )
     catering = Trade.objects.create(name="Catering", slug="catering", category=food)
     hair = Trade.objects.create(name="Hairdressing", slug="hairdressing")
     put_up(seller, "Jollof for 20", trade=catering)
