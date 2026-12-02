@@ -225,3 +225,27 @@ def test_price_and_codes_are_set_per_course(trainer_client, client, two):  # noq
     assert [c["code"] for c in trainer_client.get(reverse("studio-codes")).json()["codes"]] == []
     works = client.post(url("course-code", provider, WIGS), {"code": "wigs20"}, content_type=JSON)
     assert works.status_code == 200 and works.json()["price"] == "64.00"
+
+
+@pytest.mark.django_db
+def test_learner_questions_are_per_course(trainer_client, learner_client, two):  # noqa: F811
+    provider, first, second, braids, wigs = two
+    for video, body in ((braids[0], "How tight is the braid?"), (wigs[0], "Which wig cap size?")):
+        asked = learner_client.post(
+            reverse("lesson-questions", args=[video.pk]), {"body": body}, content_type=JSON
+        )
+        assert asked.status_code == 201, asked.content
+
+    def asked_in(query=""):
+        reply = trainer_client.get(reverse("studio-questions") + query).json()
+        return [q["body"] for q in reply["questions"]]
+
+    assert asked_in() == ["How tight is the braid?"]
+    assert asked_in(f"?course={second.pk}") == ["Which wig cap size?"]
+    stats = trainer_client.get(reverse("studio-stats") + f"?course={second.pk}").json()
+    assert stats["totals"]["unanswered"] == 1
+
+    # A lesson moved to the other course takes its questions with it.
+    ProviderVideo.objects.filter(pk=wigs[0].pk).update(course=first)
+    assert sorted(asked_in()) == ["How tight is the braid?", "Which wig cap size?"]
+    assert asked_in(f"?course={second.pk}") == []

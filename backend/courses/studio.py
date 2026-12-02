@@ -109,6 +109,12 @@ def rows_of(offer):
     return offer_rows(offer) if offer is not None else Q()
 
 
+def lesson_rows(offer):
+    """A filter for rows about one online course's lessons (by the lesson's
+    own course); everything when there is none."""
+    return offer_rows(offer, prefix="video__") if offer is not None else Q()
+
+
 def lessons_of(offer):
     """The lessons of one online course: for the first, also any lesson
     saved before courses were named (course empty)."""
@@ -581,7 +587,7 @@ class StudioStatsView(TrainerView):
                     "sales_30": recent_sales["count"] or 0,
                     "earned_30": f"{(recent_sales['pesewas'] or 0) / 100:.2f}",
                     "unanswered": provider.lesson_questions.filter(
-                        mine, answered_at__isnull=True, is_hidden=False
+                        lesson_rows(offer), answered_at__isnull=True, is_hidden=False
                     ).count(),
                 },
                 "ratings": rating_summary(pick(provider, offer)),
@@ -632,9 +638,11 @@ def _tell_learner(question):
 class StudioQuestionsView(TrainerView):
     @extend_schema(responses={200: None})
     def get(self, request):
+        # Questions about the lessons of the course the studio is on: by the
+        # lesson's course now, so they follow a lesson moved between courses.
+        provider, offer = self.picked(request)
         questions = (
-            self.provider(request)
-            .lesson_questions.filter(is_hidden=False)
+            provider.lesson_questions.filter(lesson_rows(offer), is_hidden=False)
             .select_related("trainee", "video")
             .order_by("answered_at", "-created_at")[:100]
         )
