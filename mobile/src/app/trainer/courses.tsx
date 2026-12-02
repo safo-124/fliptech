@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Eye, EyeOff, Pencil, Plus, Store, X } from "lucide-react-native";
+import { router } from "expo-router";
+import { Copy, Eye, EyeOff, Pencil, PlayCircle, Plus, Store, X } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -86,6 +87,35 @@ export default function TrainerCoursesScreen() {
           />
         ) : data?.editable ? (
           <Button label="Add a course" icon={<Plus size={18} color="#fff" />} onPress={() => setEditing("new")} />
+        ) : null}
+
+        {data?.online?.length ? (
+          <View style={{ gap: space.sm }}>
+            <Text variant="title">Online courses</Text>
+            {data.online.map((course) => (
+              <View key={course.id} style={[styles.card, course.is_active ? null : { opacity: 0.7 }]}>
+                <View style={[styles.tag, { backgroundColor: colors.brandSoft }]}>
+                  <PlayCircle size={13} color={colors.brand} />
+                  <Text style={[styles.tagText, { color: colors.brand }]}>{course.is_active ? "Online videos" : "Paused"}</Text>
+                </View>
+                <Text variant="heading" style={{ marginTop: space.xs }}>
+                  {course.title}
+                </Text>
+                <Text variant="small">
+                  {course.lessons} {course.lessons === 1 ? "lesson" : "lessons"} · {course.learners}{" "}
+                  {course.learners === 1 ? "learner" : "learners"} · {course.price ? cedis(course.price) : "Free"}
+                </Text>
+                <Button
+                  label="Add lessons"
+                  tone="outline"
+                  icon={<Plus size={16} color={colors.brand} />}
+                  onPress={() => router.push({ pathname: "/trainer/videos", params: { course: String(course.id) } })}
+                  style={{ marginTop: space.sm }}
+                />
+              </View>
+            ))}
+            <Text variant="small">{"Change a course's lessons, page and price in the course studio on the website."}</Text>
+          </View>
         ) : null}
 
         {!data ? (

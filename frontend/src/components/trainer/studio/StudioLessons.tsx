@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState, type DragEvent } from "react";
 
 import { clock } from "@/components/learn/LessonPlayer";
 import { deleteCaptions, getStudioLessons, saveCaptions, saveLesson, saveLessonOrder } from "@/lib/course-api";
+import { getTrainerCourses, type OnlineCourse } from "@/lib/trainer-courses";
 import { TrainerApiError } from "@/lib/trainer-fetch";
 import type { StudioLesson } from "@/lib/types";
 
@@ -370,6 +371,8 @@ function LessonEditor({
         </div>
       </div>
 
+      <MoveToCourse lesson={lesson} />
+
       <div>
         <p className="flex items-center gap-1.5 text-sm font-bold">
           <Captions aria-hidden="true" className="size-4" />
@@ -455,6 +458,58 @@ function LessonEditor({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** A lesson belongs to one of the centre's online courses; with several,
+    it can be moved to another. Nothing shows with just one. */
+function MoveToCourse({ lesson }: { lesson: StudioLesson }) {
+  const t = useTranslations("CourseStudio");
+  const [courses, setCourses] = useState<OnlineCourse[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    getTrainerCourses()
+      .then((list) => setCourses(list.online))
+      .catch(() => {});
+  }, []);
+
+  if (courses.length < 2) return null;
+
+  async function move(id: number) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await saveLesson(lesson.id, { course: id });
+      // It has left this course: show the course as it is now.
+      window.location.reload();
+    } catch (error) {
+      setProblem(error instanceof TrainerApiError ? error.message : t("saveFailed"));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="md:col-span-2">
+      <label htmlFor={`course-${lesson.id}`} className="text-sm font-bold">
+        {t("moveTo")}
+      </label>
+      <select
+        id={`course-${lesson.id}`}
+        value={lesson.course ?? courses[0].id}
+        disabled={busy}
+        onChange={(event) => void move(Number(event.target.value))}
+        className="mt-1 block h-11 w-full max-w-sm rounded-xl border border-[var(--color-input)] bg-[var(--color-card)] px-2 text-sm"
+      >
+        {courses.map((course) => (
+          <option key={course.id} value={course.id}>
+            {course.title}
+          </option>
+        ))}
+      </select>
+      {problem ? <p className="mt-1 text-sm text-[var(--color-destructive)]">{problem}</p> : null}
     </div>
   );
 }

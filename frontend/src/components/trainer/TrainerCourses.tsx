@@ -22,6 +22,9 @@ import {
   type CourseInput,
   type TrainerCourse,
   type TrainerCourses as CourseList,
+  type OnlineCourse,
+  addOnlineCourse,
+  showOnlineCourse,
 } from "@/lib/trainer-courses";
 import { TrainerApiError } from "@/lib/trainer-fetch";
 import type { Trade } from "@/lib/types";
@@ -40,7 +43,7 @@ export function TrainerCourses({ onVideos }: { onVideos: () => void }) {
   const t = useTranslations("TrainerCourses");
   const [list, setList] = useState<CourseList | null>(null);
   const [trades, setTrades] = useState<{ choices: Trade[]; all: Trade[] }>({ choices: [], all: [] });
-  const [editing, setEditing] = useState<TrainerCourse | "new" | "choose" | null>(null);
+  const [editing, setEditing] = useState<TrainerCourse | "new" | "choose" | "online" | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // A copy is made paused; saving it from the form puts it on show.
@@ -116,13 +119,11 @@ export function TrainerCourses({ onVideos }: { onVideos: () => void }) {
           {editing === "choose" ? (
             <HowTaught
               onWorkshop={() => setEditing("new")}
-              onVideos={() => {
-                setEditing(null);
-                onVideos();
-              }}
+              onVideos={() => setEditing("online")}
               onCancel={() => setEditing(null)}
             />
           ) : null}
+          {editing === "online" ? <OnlineCourseForm onCancel={() => setEditing(null)} /> : null}
           {editing === "new" || (editing && typeof editing === "object") ? (
             <CourseForm
               course={editing === "new" ? null : editing}
@@ -136,9 +137,26 @@ export function TrainerCourses({ onVideos }: { onVideos: () => void }) {
             />
           ) : null}
 
+          {list?.online.length ? (
+            <ul className="space-y-3">
+              {list.online.map((course) => (
+                <OnlineCard
+                  key={course.id}
+                  course={course}
+                  editable={editable}
+                  onChanged={(next) =>
+                    setList((now) =>
+                      now ? { ...now, online: now.online.map((item) => (item.id === next.id ? next : item)) } : now,
+                    )
+                  }
+                  onVideos={onVideos}
+                />
+              ))}
+            </ul>
+          ) : null}
           {list === null ? (
             problem ? null : <div className="h-24 animate-pulse rounded-xl bg-[var(--color-muted)]" aria-busy="true" />
-          ) : list.results.length === 0 ? (
+          ) : list.results.length === 0 && list.online.length === 0 ? (
             <p className="rounded-xl bg-[var(--color-muted)]/60 p-5 text-center text-sm">{t("none")}</p>
           ) : (
             <ul className="space-y-3">
@@ -702,5 +720,140 @@ function CourseForm({
         <p className="text-xs text-[var(--color-muted-foreground)]">{t("liveNote")}</p>
       </div>
     </form>
+  );
+}
+
+/** "Online videos" on "How do you teach it?": just a name, then the studio. */
+function OnlineCourseForm({ onCancel }: { onCancel: () => void }) {
+  const t = useTranslations("TrainerCourses");
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setProblem(null);
+    try {
+      const made = await addOnlineCourse(title);
+      window.location.assign(`${made.studio_path}&tab=lessons`);
+    } catch (reason) {
+      setProblem(reason instanceof Error ? reason.message : t("failed"));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3 rounded-2xl border border-[var(--color-brand)]/20 bg-[var(--color-brand-soft)]/40 p-4">
+      <p className="text-lg font-bold">{t("onlineNewTitle")}</p>
+      <div className="space-y-1.5">
+        <Label htmlFor="online-title">{t("name")}</Label>
+        <Input
+          id="online-title"
+          value={title}
+          maxLength={120}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder={t("onlinePlaceholder")}
+        />
+      </div>
+      {problem ? (
+        <p role="alert" className="text-sm text-[var(--color-destructive)]">
+          {problem}
+        </p>
+      ) : null}
+      <p className="text-xs text-[var(--color-muted-foreground)]">{t("onlineNext")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="brand" className="min-h-11" disabled={busy || title.trim().length < 3}>
+          {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+          {t("onlineCreate")}
+        </Button>
+        <Button type="button" variant="ghost" className="min-h-11" onClick={onCancel}>
+          {t("cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function OnlineCard({
+  course,
+  editable,
+  onChanged,
+  onVideos,
+}: {
+  course: OnlineCourse;
+  editable: boolean;
+  onChanged: (course: OnlineCourse) => void;
+  onVideos: () => void;
+}) {
+  const t = useTranslations("TrainerCourses");
+  const tFormat = useTranslations("Format");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function toggle() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      onChanged(await showOnlineCourse(course.id, !course.is_active));
+    } catch (reason) {
+      setProblem(reason instanceof Error ? reason.message : t("failed"));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <li className={cn("rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4", !course.is_active && "opacity-70")}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-brand-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-brand-strong)]">
+            {course.is_active ? <PlayCircle aria-hidden="true" className="size-3.5" /> : <EyeOff aria-hidden="true" className="size-3.5" />}
+            {course.is_active ? t("online") : t("paused")}
+          </span>
+          <p className="mt-1.5 text-base font-extrabold">{course.title}</p>
+          <p className="text-sm text-[var(--color-muted-foreground)]">
+            {t("onlineFacts", { lessons: course.lessons, learners: course.learners })}
+            {" · "}
+            {course.price ? formatFee(course.price, tFormat) : t("free")}
+          </p>
+          {!course.is_first ? <p className="mt-1 text-xs text-[var(--color-muted-foreground)]">{t("onlineSoon")}</p> : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm" className="min-h-10">
+            <a href={course.studio_path}>
+              <Pencil aria-hidden="true" />
+              {t("lessonsAndPage")}
+            </a>
+          </Button>
+          {editable ? (
+            <Button asChild variant="outline" size="sm" className="min-h-10">
+              {/* The Videos tab, uploading into this course (TrainerVideos reads ?course). */}
+              <a
+                href={`/trainer/dashboard?upload=1&course=${course.id}#videos`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  const url = new URL(window.location.href);
+                  url.searchParams.set("upload", "1");
+                  url.searchParams.set("course", String(course.id));
+                  url.hash = "videos";
+                  window.history.replaceState(null, "", url.toString());
+                  onVideos();
+                }}
+              >
+                <Plus aria-hidden="true" />
+                {t("addLessons")}
+              </a>
+            </Button>
+          ) : null}
+          {editable && !course.is_first ? (
+            <Button type="button" variant="outline" size="sm" className="min-h-10" onClick={() => void toggle()} disabled={busy}>
+              {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : course.is_active ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              {course.is_active ? t("pause") : t("showAgain")}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      {problem ? <p className="mt-2 text-sm text-[var(--color-destructive)]">{problem}</p> : null}
+    </li>
   );
 }

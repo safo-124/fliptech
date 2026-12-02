@@ -61,7 +61,37 @@ export type CourseInput = {
   dates: string[];
 };
 
-export type TrainerCourses = {editable: boolean; listing_live: boolean; results: TrainerCourse[]};
+/** An online course: lessons people watch (several per centre). */
+export type OnlineCourse = {
+  id: number;
+  title: string;
+  /** The centre's first: its course page, always on show. */
+  is_first: boolean;
+  is_active: boolean;
+  price: string | null;
+  lessons: number;
+  lessons_live: number;
+  learners: number;
+  studio_path: string;
+};
+
+export type TrainerCourses = {
+  editable: boolean;
+  listing_live: boolean;
+  results: TrainerCourse[];
+  online: OnlineCourse[];
+};
+
+export function addOnlineCourse(title: string) {
+  return trainerFetch<OnlineCourse>("/api/trainer/online-courses/", {method: "POST", body: JSON.stringify({title})});
+}
+
+export function showOnlineCourse(id: number, shown: boolean) {
+  return trainerFetch<OnlineCourse>(`/api/trainer/online-courses/${id}/`, {
+    method: "PATCH",
+    body: JSON.stringify({is_active: shown}),
+  });
+}
 
 export function getTrainerCourses() {
   return trainerFetch<TrainerCourses>("/api/trainer/courses/");

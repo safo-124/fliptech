@@ -1048,6 +1048,8 @@ export type CourseAccess = {
 
 /** The trainer's course studio. See backend courses/studio.py. */
 export type StudioDetails = {
+  /** Which online course these are (several per centre). */
+  id?: number;
   /** The course's own name; empty shows title_fallback. */
   title?: string;
   title_fallback?: string;
@@ -1072,6 +1074,8 @@ export type StudioDetails = {
 
 export type StudioLesson = {
   id: number;
+  /** The online course it is a lesson of. */
+  course?: number | null;
   title: string;
   status: string;
   position: number;

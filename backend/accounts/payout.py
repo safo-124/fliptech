@@ -123,17 +123,23 @@ def copy_to_roles(payout):
     trainer = getattr(user, "trainer_account", None)
     if trainer is None:
         return
-    from courses.models import CourseOffer
+    from courses.models import first_offer_or_create
     from providers.trainer_profiles import owned_profile_queryset
 
     for provider in owned_profile_queryset(trainer):
-        offer, _created = CourseOffer.objects.get_or_create(provider=provider)
-        offer.paystack_subaccount = "" if payout.needs_staff else payout.paystack_subaccount
-        offer.payout_bank_code = payout.bank_code
-        offer.payout_bank_name = payout.bank_name
-        offer.payout_account_last4 = payout.account_last4
-        offer.payout_account_name = payout.account_name
-        offer.save()
+        first_offer_or_create(provider)
+        # Every online course of the centre is paid to the same person.
+        for offer in provider.course_offers.all():
+            _pay_course_to(offer, payout)
+
+
+def _pay_course_to(offer, payout):
+    offer.paystack_subaccount = "" if payout.needs_staff else payout.paystack_subaccount
+    offer.payout_bank_code = payout.bank_code
+    offer.payout_bank_name = payout.bank_name
+    offer.payout_account_last4 = payout.account_last4
+    offer.payout_account_name = payout.account_name
+    offer.save()
 
 
 def payload(user):

@@ -27,6 +27,63 @@ MIN_PRICE = Decimal("1.00")
 MAX_PRICE = Decimal("100000.00")
 
 
+def primary_offer(provider):
+    """The centre's first online course: the one its old single course page
+    was, and the one rows made without a course belong to."""
+    if provider is None:
+        return None
+    return CourseOffer.objects.filter(provider=provider).order_by("created_at", "pk").first()
+
+
+def offer_of(provider):
+    """The centre's first online course, or None."""
+    return primary_offer(provider)
+
+
+def first_offer_or_create(provider):
+    """The centre's first online course, made empty when it has none yet: what
+    `get_or_create(provider=...)` did when a centre had one."""
+    return primary_offer(provider) or CourseOffer.objects.create(provider=provider)
+
+
+def primary_offer_id(provider_id):
+    if not provider_id:
+        return None
+    return (
+        CourseOffer.objects.filter(provider_id=provider_id)
+        .order_by("created_at", "pk")
+        .values_list("pk", flat=True)
+        .first()
+    )
+
+
+class CourseLinked(models.Model):
+    """A row that belongs to one online course.
+
+    Every table that used to mean "the workshop's course" also names the
+    course now (a centre may teach several online). A row saved without one
+    belongs to the centre's first course, which is what it meant before."""
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if self.course_id is None:
+            self.course_id = primary_offer_id(getattr(self, "provider_id", None))
+        super().save(*args, **kwargs)
+
+
+def course_link(related_name):
+    return models.ForeignKey(
+        "courses.CourseOffer",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name=related_name,
+        help_text="The online course. Empty: the centre's first.",
+    )
+
+
 class CourseOffer(TimeStampedModel):
     """A workshop's course: its price, its page, and where its earnings go.
 
@@ -40,9 +97,16 @@ class CourseOffer(TimeStampedModel):
         INTERMEDIATE = "intermediate", "Some experience"
         ADVANCED = "advanced", "Advanced"
 
-    provider = models.OneToOneField(
-        "providers.Provider", on_delete=models.CASCADE, related_name="course_offer"
+    # A centre may teach several online courses; its first is the one its
+    # old single course page was (primary_offer).
+    provider = models.ForeignKey(
+        "providers.Provider", on_delete=models.CASCADE, related_name="course_offers"
     )
+    # The course's own address under the centre: /learn/<area>/<centre>/<slug>.
+    # Empty for the first course, which keeps the centre's address.
+    slug = models.SlugField(max_length=80, blank=True)
+    # Paused by the trainer: off every page, learners keep what they bought.
+    is_active = models.BooleanField(default=True)
     # Null is free. A price can only be set once the payout account exists,
     # so there is never a sale with nowhere for the money to go.
     price = models.DecimalField(
@@ -101,9 +165,21 @@ class CourseOffer(TimeStampedModel):
 
     class Meta:
         verbose_name = "course"
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "slug"],
+                condition=~models.Q(slug=""),
+                name="one_course_slug_per_centre",
+            )
+        ]
 
     def __str__(self):
-        return f"{self.provider}: {self.price or 'free'}"
+        return f"{self.display_title}: {self.price or 'free'}"
+
+    @property
+    def display_title(self):
+        return self.title or str(self.provider)
 
     @property
     def payout_ready(self):
@@ -134,7 +210,7 @@ class CourseOffer(TimeStampedModel):
         ]
 
 
-class CoursePurchase(TimeStampedModel):
+class CoursePurchase(CourseLinked, TimeStampedModel):
     """One attempt to buy one course, and what Paystack said about it.
 
     Created when the trainee taps Buy, before they pay, so every payment
@@ -149,6 +225,7 @@ class CoursePurchase(TimeStampedModel):
         FAILED = "failed", "Not paid"
 
     reference = models.CharField(max_length=40, unique=True)
+    course = course_link("purchases")
     provider = models.ForeignKey(
         "providers.Provider", on_delete=models.PROTECT, related_name="course_purchases"
     )
@@ -193,9 +270,10 @@ def has_paid(trainee, provider):
 # Selling
 
 
-class CoursePromoCode(TimeStampedModel):
+class CoursePromoCode(CourseLinked, TimeStampedModel):
     """A code a trainer hands out for money off their course."""
 
+    course = course_link("promo_codes")
     provider = models.ForeignKey(
         "providers.Provider", on_delete=models.CASCADE, related_name="course_codes"
     )
@@ -230,7 +308,7 @@ class CoursePromoCode(TimeStampedModel):
         return max(MIN_PRICE, price - off)
 
 
-class CourseBoost(TimeStampedModel):
+class CourseBoost(CourseLinked, TimeStampedModel):
     """A workshop paying Fliiptech for sponsored spots for its course, for a
     week or a month (courses/promotion.py).
 
@@ -245,6 +323,7 @@ class CourseBoost(TimeStampedModel):
         FAILED = "failed", "Not paid"
 
     reference = models.CharField(max_length=40, unique=True)
+    course = course_link("boosts")
     provider = models.ForeignKey(
         "providers.Provider", on_delete=models.PROTECT, related_name="course_boosts"
     )
@@ -276,7 +355,7 @@ class CourseBoost(TimeStampedModel):
 # Learning
 
 
-class LessonProgress(TimeStampedModel):
+class LessonProgress(CourseLinked, TimeStampedModel):
     """How far one trainee has got with one lesson.
 
     `position` is where to pick up; `furthest` is the most they have
@@ -291,6 +370,7 @@ class LessonProgress(TimeStampedModel):
         "providers.ProviderVideo", on_delete=models.CASCADE, related_name="progress"
     )
     # Denormalised from the video, for "my courses" without a join per row.
+    course = course_link("progress")
     provider = models.ForeignKey(
         "providers.Provider", on_delete=models.CASCADE, related_name="lesson_progress"
     )
@@ -310,8 +390,11 @@ class LessonProgress(TimeStampedModel):
         ]
         indexes = [models.Index(fields=["trainee", "provider"])]
 
+    def __str__(self):
+        return f"{self.trainee_id} watching {self.video_id}"
 
-class Certificate(TimeStampedModel):
+
+class Certificate(CourseLinked, TimeStampedModel):
     """Proof that a trainee finished every lesson of a course.
 
     Names are kept as they were on the day, so a certificate still says what
@@ -323,6 +406,7 @@ class Certificate(TimeStampedModel):
     trainee = models.ForeignKey(
         "trainees.TraineeAccount", on_delete=models.CASCADE, related_name="certificates"
     )
+    course = course_link("certificates")
     provider = models.ForeignKey(
         "providers.Provider", on_delete=models.CASCADE, related_name="certificates"
     )
@@ -346,9 +430,10 @@ class Certificate(TimeStampedModel):
         return f"{self.code}: {self.trainee_name}, {self.course_name}"
 
 
-class CourseReview(TimeStampedModel):
+class CourseReview(CourseLinked, TimeStampedModel):
     """A learner's stars and words about a course, and the trainer's reply."""
 
+    course = course_link("reviews")
     provider = models.ForeignKey(
         "providers.Provider", on_delete=models.CASCADE, related_name="course_reviews"
     )
@@ -370,13 +455,17 @@ class CourseReview(TimeStampedModel):
             models.UniqueConstraint(fields=["provider", "trainee"], name="one_review_per_course")
         ]
 
+    def __str__(self):
+        return f"{self.rating}★ for course {self.course_id or self.provider_id}"
 
-class LessonQuestion(TimeStampedModel):
+
+class LessonQuestion(CourseLinked, TimeStampedModel):
     """A learner's question under a lesson, and the trainer's answer."""
 
     video = models.ForeignKey(
         "providers.ProviderVideo", on_delete=models.CASCADE, related_name="questions"
     )
+    course = course_link("questions")
     provider = models.ForeignKey(
         "providers.Provider", on_delete=models.CASCADE, related_name="lesson_questions"
     )
@@ -397,8 +486,11 @@ class LessonQuestion(TimeStampedModel):
     class Meta:
         ordering = ["-created_at"]
 
+    def __str__(self):
+        return f"Question on {self.video_id}"
 
-class LessonPlayDay(models.Model):
+
+class LessonPlayDay(CourseLinked, models.Model):
     """How many times a lesson was started on one day, by anybody.
 
     Counted per day rather than per play, so a busy lesson is one row a day,
@@ -408,6 +500,7 @@ class LessonPlayDay(models.Model):
     video = models.ForeignKey(
         "providers.ProviderVideo", on_delete=models.CASCADE, related_name="play_days"
     )
+    course = course_link("play_days")
     provider = models.ForeignKey(
         "providers.Provider", on_delete=models.CASCADE, related_name="lesson_play_days"
     )

@@ -39,6 +39,7 @@ import {
   getStudioBoost,
   getStudioCodes,
   getStudioDetails,
+  setStudioCourse,
   getStudioQuestions,
   getStudioReviews,
   getStudioStats,
@@ -47,6 +48,7 @@ import {
   setStudioCodeActive,
   verifyStudioBoost,
 } from "@/lib/course-api";
+import { getTrainerCourses, type OnlineCourse } from "@/lib/trainer-courses";
 import { TrainerApiError } from "@/lib/trainer-fetch";
 import type { CourseReview, StudioCode, StudioDetails, StudioQuestion, StudioStats } from "@/lib/types";
 
@@ -74,6 +76,8 @@ const field =
 export function CourseStudio() {
   const t = useTranslations("CourseStudio");
   const params = useSearchParams();
+  // Which online course the studio works on: before any child loads.
+  setStudioCourse(params.get("course"));
   const [tab, setTab] = useState<Tab>(() => {
     if (params.get("boost")) return "selling";
     const wanted = params.get("tab");
@@ -137,7 +141,7 @@ export function CourseStudio() {
               </Link>
             ) : null}
             <Link
-              href="/trainer/dashboard?upload=1#videos"
+              href={`/trainer/dashboard?upload=1${params.get("course") ? `&course=${params.get("course")}` : ""}#videos`}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-bold text-[var(--color-brand)] hover:bg-white/90"
             >
               <PlayCircle aria-hidden="true" className="size-4" />
@@ -146,6 +150,8 @@ export function CourseStudio() {
           </div>
         </div>
       </header>
+
+      <CourseSwitcher current={params.get("course")} />
 
       <div role="tablist" aria-label={t("title")} className="sticky top-14 z-20 -mx-3 mt-5 flex gap-1 overflow-x-auto bg-[var(--color-background)]/90 px-3 py-2 backdrop-blur sm:mx-0 sm:rounded-full sm:border sm:border-[var(--color-border)] sm:bg-[var(--color-card)]/90 sm:p-1.5">
         {TABS.map(({ id, icon: Icon }) => (
@@ -949,5 +955,42 @@ function ReviewCard({ review }: { review: CourseReview }) {
         </button>
       </form>
     </li>
+  );
+}
+
+/** Several online courses: which one the studio is showing, and the others
+    to switch to. Nothing with just one. */
+function CourseSwitcher({ current }: { current: string | null }) {
+  const t = useTranslations("CourseStudio");
+  const [courses, setCourses] = useState<OnlineCourse[]>([]);
+
+  useEffect(() => {
+    getTrainerCourses()
+      .then((list) => setCourses(list.online))
+      .catch(() => {});
+  }, []);
+
+  if (courses.length < 2) return null;
+  const chosen = courses.find((course) => String(course.id) === current) ?? courses[0];
+  return (
+    <label className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold">
+      {t("whichCourse")}
+      <select
+        value={chosen.id}
+        onChange={(event) => {
+          const url = new URL(window.location.href);
+          url.searchParams.set("course", event.target.value);
+          window.location.assign(url.toString());
+        }}
+        className="min-h-11 rounded-xl border border-[var(--color-input)] bg-[var(--color-card)] px-3 text-base"
+      >
+        {courses.map((course) => (
+          <option key={course.id} value={course.id}>
+            {course.title}
+            {course.is_active ? "" : ` (${t("pausedCourse")})`}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

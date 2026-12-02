@@ -416,6 +416,8 @@ class TrainerVideoInputSerializer(RejectUnknownFieldsMixin, serializers.Serializ
     title = serializers.CharField(max_length=100)
     name = serializers.CharField(max_length=255, allow_blank=True, required=False, default="")
     size = serializers.IntegerField(min_value=1)
+    # Which of the centre's online courses the lesson is for. Empty: the first.
+    course = serializers.IntegerField(required=False, allow_null=True, default=None)
     # What the phone says the file is. Optional for older screens; when sent
     # it has to be a video, and so does the name's extension (a .jpg was
     # once accepted and only failed hours later, at encoding).

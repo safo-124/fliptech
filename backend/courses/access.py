@@ -22,7 +22,7 @@ from providers.models import ProviderVideo
 from providers.video_hls import HLS_PREFIX
 from trainees.access import own_trainee_account
 
-from .models import CourseOffer, has_paid
+from .models import has_paid, offer_of
 
 
 @dataclass
@@ -51,10 +51,7 @@ class Gate:
 
 
 def offer_for(provider):
-    try:
-        return provider.course_offer
-    except CourseOffer.DoesNotExist:
-        return None
+    return offer_of(provider)
 
 
 def _signed_in(request):

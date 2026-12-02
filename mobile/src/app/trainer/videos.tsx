@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Check, CircleCheck, FolderOpen, Images, Pause, ShieldCheck, Trash2, Upload, Video } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -188,6 +188,8 @@ function without<T>(record: Record<number, T>, id: number): Record<number, T> {
  * - The screen stays on while a video sends, as the website asks the browser.
  */
 export default function TrainerVideosScreen() {
+  // Opened from "My courses" > Add lessons: new lessons are for that course.
+  const { course } = useLocalSearchParams<{ course?: string }>();
   const insets = useSafeAreaInsets();
   const auth = useAuth();
   const client = useQueryClient();
@@ -420,7 +422,9 @@ export default function TrainerVideosScreen() {
     setError(null);
     let video: TrainerVideo;
     try {
-      video = await trainerVideos.start(title.trim(), picked, agreed);
+      video = Number(course)
+        ? await trainerVideos.start(title.trim(), picked, agreed, Number(course))
+        : await trainerVideos.start(title.trim(), picked, agreed);
     } catch (reason) {
       const fields = reason instanceof ApiError ? reason.fields : {};
       if (fields.title || fields.name || fields.agreed_to_guidelines) {

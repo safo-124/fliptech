@@ -37,7 +37,25 @@ export type CourseInput = Omit<
   "id" | "is_active" | "trade" | "dates" | "needs_date"
 > & { trade_id: number | null; dates: string[] };
 
-export type TrainerCourseList = { editable: boolean; listing_live: boolean; results: TrainerCourse[] };
+/** An online course: lessons people watch (several per centre). */
+export type OnlineCourse = {
+  id: number;
+  title: string;
+  is_first: boolean;
+  is_active: boolean;
+  price: string | null;
+  lessons: number;
+  lessons_live: number;
+  learners: number;
+  studio_path: string;
+};
+
+export type TrainerCourseList = {
+  editable: boolean;
+  listing_live: boolean;
+  results: TrainerCourse[];
+  online?: OnlineCourse[];
+};
 
 export const trainerCourses = {
   list: () => getJson<TrainerCourseList>("/api/trainer/courses/"),

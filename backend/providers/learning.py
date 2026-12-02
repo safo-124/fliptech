@@ -56,7 +56,7 @@ def _courses():
     subquery for the same reason: joining courses as well would count every
     lesson once per course.
     """
-    from courses.models import CourseReview, LessonPlayDay
+    from courses.models import CourseOffer, CourseReview, LessonPlayDay
     from courses.promotion import is_sponsored
 
     now = timezone.now()
@@ -71,15 +71,26 @@ def _courses():
         .annotate(total=Sum("plays"))
         .values("total")[:1]
     )
+    # The centre's first online course: the one this page is about.
+    offers = CourseOffer.objects.filter(provider=OuterRef("pk")).order_by("created_at", "pk")
+    in_first = APPROVED & (Q(videos__course__isnull=True) | Q(videos__course_id=F("first_offer")))
     return (
         Provider.objects.published()
         # A boost running now: "Sponsored", in its spots only
         # (courses/promotion.py). "Featured" below is staff's own pick.
         .annotate(sponsored=is_sponsored())
         .annotate(
-            lesson_count=Count("videos", filter=APPROVED),
-            total_seconds=Sum("videos__duration_seconds", filter=APPROVED),
-            last_approved=Max("videos__reviewed_at", filter=APPROVED),
+            first_offer=Subquery(offers.values("pk")[:1]),
+            offer_featured_until=Subquery(offers.values("featured_until")[:1]),
+            offer_price=Subquery(offers.values("price")[:1]),
+            offer_subaccount=Subquery(offers.values("paystack_subaccount")[:1]),
+            offer_summary=Subquery(offers.values("summary")[:1]),
+            offer_level=Subquery(offers.values("level")[:1]),
+        )
+        .annotate(
+            lesson_count=Count("videos", filter=in_first),
+            total_seconds=Sum("videos__duration_seconds", filter=in_first),
+            last_approved=Max("videos__reviewed_at", filter=in_first),
             rating_average=Subquery(reviews.annotate(a=Avg("rating")).values("a")[:1]),
             rating_count=Coalesce(
                 Subquery(reviews.annotate(c=Count("id")).values("c")[:1]),
@@ -88,13 +99,13 @@ def _courses():
             ),
             recent_plays=Coalesce(Subquery(recent_plays), Value(0), output_field=IntegerField()),
             featured=Case(
-                When(course_offer__featured_until__gt=now, sponsored=False, then=Value(True)),
+                When(offer_featured_until__gt=now, sponsored=False, then=Value(True)),
                 default=Value(False),
                 output_field=BooleanField(),
             ),
             charges=Case(
                 When(
-                    Q(course_offer__price__isnull=False) & ~Q(course_offer__paystack_subaccount=""),
+                    Q(offer_price__isnull=False) & ~Q(offer_subaccount=""),
                     then=Value(True),
                 ),
                 default=Value(False),
@@ -102,7 +113,7 @@ def _courses():
             ),
         )
         .filter(lesson_count__gt=0)
-        .select_related("area", "course_offer")
+        .select_related("area")
         .prefetch_related(
             Prefetch(
                 "videos",
@@ -371,13 +382,13 @@ def browse_courses(params):
         courses = courses.filter(
             Q(name__icontains=words)
             | Q(area__name__icontains=words)
-            | Q(course_offer__summary__icontains=words)
+            | Q(offer_summary__icontains=words)
             | Q(pk__in=trades.values("provider_id"))
             | Q(pk__in=lessons.values("provider_id"))
         )
     level = params.get("level")
     if level:
-        courses = courses.filter(course_offer__level=level)
+        courses = courses.filter(offer_level=level)
     if params.get("featured") in ("1", "true"):
         courses = courses.filter(featured=True)
     if params.get("price") == "free":

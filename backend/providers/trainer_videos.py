@@ -112,9 +112,22 @@ class TrainerVideosView(APIView):
 
         serializer = TrainerVideoInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        course = None
+        if serializer.validated_data.get("course"):
+            from courses.models import CourseOffer
+
+            course = CourseOffer.objects.filter(
+                provider=provider, pk=serializer.validated_data["course"]
+            ).first()
+            if course is None:
+                return Response(
+                    {"course": [_("That is not one of your courses.")]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
         try:
             video = start_upload(
                 provider,
+                course=course,
                 title=serializer.validated_data["title"],
                 name=serializer.validated_data["name"],
                 size=serializer.validated_data["size"],

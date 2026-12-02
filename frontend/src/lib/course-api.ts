@@ -154,20 +154,32 @@ export function askLessonQuestion(videoId: number, body: string, atSeconds?: num
 // --------------------------------------------------------------------------
 // The trainer's course studio
 
+/** Which of the centre's online courses the studio is working on (from its
+    address, ?course=<id>); null is the centre's first. */
+let studioCourse: string | null = null;
+
+export function setStudioCourse(id: string | null) {
+  studioCourse = id && /^\d+$/.test(id) ? id : null;
+}
+
+function inCourse(path: string) {
+  return studioCourse ? `${path}?course=${studioCourse}` : path;
+}
+
 export function getStudioDetails() {
-  return trainerFetch<StudioDetails>("/api/trainer/course/details/");
+  return trainerFetch<StudioDetails>(inCourse("/api/trainer/course/details/"));
 }
 
 /** Link marketplace products to the course's "Tools you need". */
 export function saveToolProducts(ids: number[]) {
-  return trainerFetch<StudioDetails>("/api/trainer/course/details/", {
+  return trainerFetch<StudioDetails>(inCourse("/api/trainer/course/details/"), {
     method: "PATCH",
     body: JSON.stringify({ tool_products: ids }),
   });
 }
 
 export function saveStudioDetails(details: Partial<Record<keyof StudioDetails, string | null>>) {
-  return trainerFetch<StudioDetails>("/api/trainer/course/details/", {
+  return trainerFetch<StudioDetails>(inCourse("/api/trainer/course/details/"), {
     method: "PATCH",
     body: JSON.stringify(details),
   });
@@ -176,17 +188,17 @@ export function saveStudioDetails(details: Partial<Record<keyof StudioDetails, s
 type StudioLessons = {lessons: StudioLesson[]; languages: {value: string; label: string}[]};
 
 export function getStudioLessons() {
-  return trainerFetch<StudioLessons>("/api/trainer/course/lessons/");
+  return trainerFetch<StudioLessons>(inCourse("/api/trainer/course/lessons/"));
 }
 
 export function saveLessonOrder(lessons: {id: number; section: string}[]) {
-  return trainerFetch<StudioLessons>("/api/trainer/course/lessons/", {
+  return trainerFetch<StudioLessons>(inCourse("/api/trainer/course/lessons/"), {
     method: "PUT",
     body: JSON.stringify({lessons}),
   });
 }
 
-export function saveLesson(id: number, changes: {section?: string; description?: string}) {
+export function saveLesson(id: number, changes: {section?: string; description?: string; course?: number}) {
   return trainerFetch<StudioLesson>(`/api/trainer/course/lessons/${id}/`, {
     method: "PATCH",
     body: JSON.stringify(changes),

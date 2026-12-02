@@ -668,12 +668,28 @@ class ProviderPhoto(TimeStampedModel):
 
 
 class ProviderVideoQuerySet(models.QuerySet):
-    def shown(self):
+    def approved(self):
         return self.filter(status=ProviderVideo.Status.APPROVED)
+
+    def shown(self):
+        """What learners see: approved lessons of the centre's first online
+        course, the one its course page is. A centre's other online courses
+        (courses.CourseOffer, several per centre) are made and filled in the
+        studio and reach learners in a later step."""
+        from courses.models import CourseOffer
+
+        first = (
+            CourseOffer.objects.filter(provider_id=models.OuterRef("provider_id"))
+            .order_by("created_at", "pk")
+            .values("pk")[:1]
+        )
+        return self.approved().filter(
+            models.Q(course__isnull=True) | models.Q(course_id=models.Subquery(first))
+        )
 
     def unwatched(self):
         """On a listing, but no member of staff has watched it yet."""
-        return self.shown().filter(reviewed_at__isnull=True, youtube_id="")
+        return self.approved().filter(reviewed_at__isnull=True, youtube_id="")
 
     def _open_reports(self):
         return models.Exists(
@@ -769,6 +785,14 @@ class ProviderVideo(TimeStampedModel):
     # watch yet; approving it would publish an empty player.
     REVIEWABLE = (Status.PENDING, Status.APPROVED, Status.REJECTED)
 
+    # The online course it is a lesson of. Empty: the centre's first.
+    course = models.ForeignKey(
+        "courses.CourseOffer",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="videos",
+    )
     provider = models.ForeignKey(Provider, on_delete=models.CASCADE, related_name="videos")
     title = models.CharField(max_length=100)
     status = models.CharField(
@@ -878,6 +902,15 @@ class ProviderVideo(TimeStampedModel):
     @property
     def thumbnail_url(self):
         return f"https://i.ytimg.com/vi/{self.youtube_id}/hqdefault.jpg"
+
+    def save(self, *args, **kwargs):
+        # A lesson saved without a course is one of the centre's first course
+        # (courses.models.CourseLinked), as every lesson was before.
+        if self.course_id is None and self.provider_id:
+            from courses.models import primary_offer_id
+
+            self.course_id = primary_offer_id(self.provider_id)
+        super().save(*args, **kwargs)
 
 
 class VideoReport(TimeStampedModel):
