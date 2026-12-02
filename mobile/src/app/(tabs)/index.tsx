@@ -140,7 +140,7 @@ export default function HomeScreen() {
           <Shelf>
             {homeCourses.map((course) => (
               <CourseCard
-                key={course.id}
+                key={course.course_id ?? course.id}
                 course={course}
                 onPress={() => router.push(courseRoute(course) as Href)}
               />

@@ -267,7 +267,7 @@ export function getStudioStats() {
 }
 
 export function getStudioQuestions() {
-  return trainerFetch<{questions: StudioQuestion[]}>("/api/trainer/course/questions/");
+  return trainerFetch<{questions: StudioQuestion[]}>(inCourse("/api/trainer/course/questions/"));
 }
 
 export function answerQuestion(id: number, answer: string) {

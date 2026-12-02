@@ -242,7 +242,7 @@ function Results({ data, onWords }: { data: SiteSearch; onWords: (words: string)
             <Shelf>
               {data.courses.results.map((course) => (
                 <CourseCard
-                  key={course.id}
+                  key={course.course_id ?? course.id}
                   course={course}
                   onPress={() => router.push(courseRoute(course) as Href)}
                 />
