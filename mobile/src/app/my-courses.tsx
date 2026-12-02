@@ -32,7 +32,7 @@ export default function MyCoursesScreen() {
       ) : (
         <FlatList
           data={mine.data.results}
-          keyExtractor={(row) => String(row.course.id)}
+          keyExtractor={(row) => String(row.course.course_id ?? row.course.id)}
           contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: insets.bottom + space.xl }}
           refreshControl={
             <RefreshControl refreshing={mine.isRefetching} onRefresh={() => void mine.refetch()} tintColor={colors.brand} />
