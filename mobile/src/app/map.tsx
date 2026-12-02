@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { MapButton } from "@/components/MapButton";
+import { FloatingActions } from "@/components/FloatingActions";
 import { WorkshopMap } from "@/components/map/WorkshopMap";
 import { WorkshopSheet } from "@/components/map/WorkshopSheet";
 import { Text } from "@/components/Text";
@@ -115,7 +115,6 @@ export default function MapScreen() {
               {workshops.isPending ? "Loading…" : `${count} ${count === 1 ? "workshop" : "workshops"}`}
             </Text>
           </View>
-          <MapButton mode="list" onPress={() => (router.canGoBack() ? router.back() : router.replace("/explore"))} />
         </View>
         <ScrollView
           horizontal
@@ -186,6 +185,17 @@ export default function MapScreen() {
           <LocateFixed size={22} color={colors.brand} />
         )}
       </Pressable>
+
+      {/* ------------------- back to the list, and messages: bottom right, as on every tab */}
+      {selected ? null : (
+        <View pointerEvents="box-none" style={[styles.actions, { bottom: bottom + space.md }]}>
+          <FloatingActions
+            mode="list"
+            chatBottom={bottom + space.md}
+            onList={() => (router.canGoBack() ? router.back() : router.replace("/explore"))}
+          />
+        </View>
+      )}
 
       {selected ? (
         <WorkshopSheet
@@ -287,9 +297,10 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   notice: { borderRadius: radius.md, backgroundColor: colors.warnBg },
+  actions: { position: "absolute", right: space.lg },
   locate: {
     position: "absolute",
-    right: space.lg,
+    left: space.lg,
     width: 52,
     height: 52,
     borderRadius: 26,

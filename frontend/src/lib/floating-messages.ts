@@ -23,6 +23,8 @@ export function hiddenOn(path: string): boolean {
   if (["/inbox", "/account/chats", "/map", "/marketplace/checkout", "/trainer/join", "/join"].some(under)) {
     return true;
   }
+  // The account page lists the chats itself (#messages).
+  if (path === "/account") return true;
   // A course's classroom, /learn/<area>/<course>; not /learn/mine or /learn/saved.
   return /^\/learn\/[^/]+\/[^/]+/.test(path);
 }
@@ -79,4 +81,59 @@ export function totalUnread(roles: ChatRole[]): number {
 export function withCount(title: string, count: number): string {
   const bare = title.replace(/^\(\d+\)\s/, "");
   return count > 0 ? `(${count}) ${bare}` : bare;
+}
+
+/** The filters above a list: everything, only unread, or (for a shop or a
+ * workshop) only those waiting on a reply. */
+export type ChatFilter = "all" | "unread" | "waiting";
+
+export function filtersFor(role: Role): ChatFilter[] {
+  return role === "buying" ? ["all", "unread"] : ["all", "waiting", "unread"];
+}
+
+export function applyFilter(chats: ChatSummary[], role: Role, filter: ChatFilter): ChatSummary[] {
+  if (filter === "unread") return chats.filter((chat) => chat.unread > 0);
+  if (filter === "waiting") return chats.filter((chat) => waitsOnYou(chat, role));
+  return chats;
+}
+
+/** Up to two letters for an avatar: "Adenta Hairdressing" → "AH". */
+export function initialsOf(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.match(/[\p{L}\p{N}]/u)?.[0] ?? "")
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
+/** "today" or "earlier", for the list's two headings. */
+export function dayGroup(iso: string | null | undefined, now = new Date()): "today" | "earlier" {
+  if (!iso) return "earlier";
+  return new Date(iso).toDateString() === now.toDateString() ? "today" : "earlier";
+}
+
+/** When, on the right of a row: a time today, a weekday this week, else a date. */
+export function chatTime(iso: string | null | undefined, locale: string, now = new Date()): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  if (date.toDateString() === now.toDateString()) {
+    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  }
+  const days = (now.getTime() - date.getTime()) / 86_400_000;
+  if (days < 6) return date.toLocaleDateString(locale, {weekday: "short"});
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return date.toLocaleDateString(locale, {day: "numeric", month: "short", ...(sameYear ? {} : {year: "numeric"})});
+}
+
+/** The product (with its photo) or course a chat is about, for its tag. */
+export function topicTag(chat: ChatSummary): {label: string; photo: string | null; course: boolean} | null {
+  const product = chat.last?.product;
+  if (product) return {label: product.name, photo: product.photo, course: false};
+  const course = chat.last?.course;
+  if (course) return {label: course.fee ? `${course.title} · GH₵${course.fee}` : course.title, photo: null, course: true};
+  return null;
 }

@@ -21,10 +21,10 @@
  * once and stays away. The browser tab's title carries the count too.
  */
 
-import { ArrowLeft, ArrowRight, Loader2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, GraduationCap, Loader2, Store, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ChatThread } from "@/components/account/ChatThread";
@@ -48,14 +48,20 @@ import {
   type ChatSummary,
 } from "@/lib/account-api";
 import {
+  applyFilter,
+  chatTime,
+  dayGroup,
+  filtersFor,
   firstTab,
   forTab,
   hiddenOn,
+  initialsOf,
   inOrder,
-  topicOf,
+  topicTag,
   totalUnread,
   waitsOnYou,
   withCount,
+  type ChatFilter,
   type Role,
 } from "@/lib/floating-messages";
 import { SESSION_CHANGED, SIGNED_OUT } from "@/lib/sign-in";
@@ -98,6 +104,7 @@ export function FloatingMessages() {
   const [buying, setBuying] = useState<ChatSummary[] | null>(null);
   const [inbox, setInbox] = useState<ChatSummary[] | null>(null);
   const [chatId, setChatId] = useState<number | null>(null);
+  const [filter, setFilter] = useState<ChatFilter>("all");
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -205,6 +212,13 @@ export function FloatingMessages() {
   const current = ordered.find((entry) => entry.role === tab) ?? ordered[0];
   const source = current.role === "buying" ? buying : inbox;
   const chats = source ? forTab(source, current.role) : null;
+  const shown = chats ? applyFilter(chats, current.role, filter) : null;
+  const filterCount = (name: ChatFilter) =>
+    !chats || name === "all"
+      ? 0
+      : name === "unread"
+        ? chats.filter((chat) => chat.unread > 0).length
+        : chats.filter((chat) => waitsOnYou(chat, current.role)).length;
 
   function toggle() {
     if (open) {
@@ -214,6 +228,7 @@ export function FloatingMessages() {
     const chosen = firstTab(roles, readLastTab()) ?? "buying";
     setTab(chosen);
     setChatId(null);
+    setFilter("all");
     setOpenOn(path);
     loadList(chosen);
     refreshCounts();
@@ -222,6 +237,7 @@ export function FloatingMessages() {
   function choose(role: Role) {
     setTab(role);
     setChatId(null);
+    setFilter("all");
     rememberTab(role);
     loadList(role);
   }
@@ -298,32 +314,65 @@ export function FloatingMessages() {
                 </div>
               ) : null}
 
+              {chats && chats.length ? (
+                <div role="group" aria-label={t("filtersLabel")} className="flex gap-1.5 px-4 pb-2">
+                  {filtersFor(current.role).map((name) => {
+                    const on = name === filter;
+                    const number = filterCount(name);
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setFilter(name)}
+                        className={`min-h-8 rounded-full border px-3 text-xs font-bold transition-colors ${
+                          on
+                            ? "border-[var(--color-brand-deep)] bg-[var(--color-brand-deep)] text-white"
+                            : "border-[var(--color-border)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
+                        }`}
+                      >
+                        {t(`filter.${name}`)}
+                        {number ? ` · ${number}` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
               <div role={ordered.length > 1 ? "tabpanel" : undefined} className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--color-border)]">
-                {chats === null ? (
+                {shown === null ? (
                   <p className="grid place-items-center py-10" aria-label={t("loading")}>
                     <Loader2 aria-hidden="true" className="size-5 animate-spin text-[var(--color-muted-foreground)]" />
                   </p>
-                ) : chats.length === 0 ? (
+                ) : !chats?.length ? (
+                  <EmptyPanel role={current.role} />
+                ) : shown.length === 0 ? (
                   <p className="px-4 py-10 text-center text-sm text-[var(--color-muted-foreground)]">
-                    {t(`empty.${current.role}`)}
+                    {filter === "waiting" ? t("noneWaiting") : t("noneUnread")}
                   </p>
                 ) : (
                   <ul>
-                    {chats.map((chat) => (
-                      <ChatRow
-                        key={chat.id}
-                        chat={chat}
-                        role={current.role}
-                        you={(text) => t("you", { text })}
-                        sharedNumber={t("sharedNumber")}
-                        onOpen={(event) => {
-                          // On a computer, read it here; on a phone, on its page.
-                          if (!window.matchMedia(WIDE).matches) return;
-                          event.preventDefault();
-                          setChatId(chat.id);
-                        }}
-                      />
-                    ))}
+                    {shown.map((chat, index) => {
+                      // A buyer's chats under Today and Earlier; a shop's
+                      // put those waiting first, so they are not split.
+                      const group = current.role === "buying" ? dayGroup(chat.last_message_at) : null;
+                      const before = index ? shown[index - 1] : null;
+                      const heading = group && (!before || dayGroup(before.last_message_at) !== group);
+                      return (
+                        <ChatRow
+                          key={chat.id}
+                          chat={chat}
+                          role={current.role}
+                          heading={heading ? t(`day.${group}`) : null}
+                          onOpen={(event) => {
+                            // On a computer, read it here; on a phone, on its page.
+                            if (!window.matchMedia(WIDE).matches) return;
+                            event.preventDefault();
+                            setChatId(chat.id);
+                          }}
+                        />
+                      );
+                    })}
                   </ul>
                 )}
               </div>
@@ -374,54 +423,133 @@ export function FloatingMessages() {
 function ChatRow({
   chat,
   role,
-  you,
-  sharedNumber,
+  heading,
   onOpen,
 }: {
   chat: ChatSummary;
   role: Role;
-  you: (text: string) => string;
-  sharedNumber: string;
+  /** "Today" or "Earlier", above the first row of each. */
+  heading: string | null;
   onOpen: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
-  const topic = topicOf(chat);
+  const t = useTranslations("FloatingMessages");
+  const locale = useLocale();
+  const business = role !== "buying";
+  const waiting = business && waitsOnYou(chat, role);
+  const strong = chat.unread > 0 || waiting;
+  const topic = topicTag(chat);
   const last = chat.last;
   const mine = last ? last.sender === (role === "buying" ? "buyer" : "seller") : false;
-  const text = !last ? "" : last.kind === "phone" ? sharedNumber : last.body;
-  const waiting = waitsOnYou(chat, role);
+  const text = !last ? "" : last.kind === "phone" ? t("sharedNumber") : last.body;
+  const kind = business ? "person" : chat.kind;
+  const KindIcon = kind === "person" ? UserRound : kind === "workshop" ? GraduationCap : Store;
+  const tint =
+    kind === "person"
+      ? "bg-[var(--color-warn-bg)]"
+      : kind === "workshop"
+        ? "bg-[var(--color-brand-soft)]"
+        : "bg-[var(--color-visit-bg)]";
   return (
-    <li className="border-b border-[var(--color-border)] last:border-b-0">
+    <li>
+      {heading ? (
+        <p className="px-4 pb-0.5 pt-3 text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-[var(--color-muted-foreground)]">
+          {heading}
+        </p>
+      ) : null}
       <Link
         href={chatPath(role, chat.id)}
         onClick={onOpen}
-        className="flex items-start gap-3 px-4 py-3 hover:bg-[var(--color-muted)]"
+        className={`relative flex items-start gap-3 px-4 py-3 hover:bg-[var(--color-muted)] ${
+          strong ? "bg-[var(--color-brand)]/[0.04]" : ""
+        }`}
       >
+        {strong ? (
+          <span aria-hidden="true" className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-[var(--color-brand)]" />
+        ) : null}
+        <span
+          className={`relative grid size-11 shrink-0 place-items-center rounded-full text-sm font-extrabold text-[var(--color-brand-deep)] ${tint}`}
+        >
+          {initialsOf(chat.with.name) || "?"}
+          <span className="absolute -bottom-0.5 -right-0.5 grid size-[19px] place-items-center rounded-full border border-[var(--color-border)] bg-[var(--color-card)]">
+            <KindIcon aria-hidden="true" className="size-[11px] text-[var(--color-brand-deep)]" />
+            <span className="sr-only">{t(`kind.${kind}`)}</span>
+          </span>
+        </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5">
-            <span className={`truncate text-sm ${chat.unread || waiting ? "font-bold" : "font-semibold"}`}>
+          <span className="flex items-baseline gap-2">
+            <span className={`min-w-0 flex-1 truncate text-sm ${strong ? "font-extrabold" : "font-semibold"}`}>
               {chat.with.name}
             </span>
-            {topic ? (
-              <span className="max-w-[45%] shrink-0 truncate rounded-md bg-[var(--color-muted)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-muted-foreground)]">
-                {topic}
+            <span
+              className={`shrink-0 text-[11px] ${strong ? "font-bold text-[var(--color-brand)]" : "text-[var(--color-muted-foreground)]"}`}
+            >
+              {chatTime(chat.last_message_at, locale)}
+            </span>
+          </span>
+          {topic ? (
+            <span className="mt-1 flex max-w-full items-center gap-1.5 self-start rounded-md bg-[var(--color-muted)] py-0.5 pl-0.5 pr-1.5 text-[11px] font-semibold">
+              {topic.photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={topic.photo} alt="" className="size-4 shrink-0 rounded object-cover" />
+              ) : topic.course ? (
+                <BookOpen aria-hidden="true" className="size-3 shrink-0 text-[var(--color-brand)]" />
+              ) : null}
+              <span className="truncate">{topic.label}</span>
+            </span>
+          ) : null}
+          <span className="mt-1 flex items-center gap-2">
+            <span
+              className={`min-w-0 flex-1 truncate text-xs ${
+                strong ? "font-semibold text-[var(--color-foreground)]" : "text-[var(--color-muted-foreground)]"
+              }`}
+            >
+              {mine ? t("you", { text }) : text}
+            </span>
+            {chat.unread ? (
+              <span className="grid min-w-5 shrink-0 place-items-center rounded-full bg-[var(--color-brand-pink)] px-1 text-[11px] font-bold leading-5 text-white">
+                {chat.unread > 99 ? "99+" : chat.unread}
+                <span className="sr-only"> {t("unread")}</span>
               </span>
             ) : null}
           </span>
-          <span
-            className={`mt-0.5 block truncate text-xs ${
-              chat.unread ? "text-[var(--color-foreground)]" : "text-[var(--color-muted-foreground)]"
-            }`}
-          >
-            {mine ? you(text) : text}
-          </span>
+          {waiting ? (
+            <span className="mt-1.5 inline-block rounded-md bg-[var(--color-warn-bg)] px-1.5 py-0.5 text-[11px] font-extrabold text-[var(--color-warn)]">
+              {t("waitingTag")}
+            </span>
+          ) : null}
         </span>
-        {chat.unread ? (
-          <span className="mt-1 grid min-w-5 place-items-center rounded-full bg-[var(--color-brand-pink)] px-1 text-[11px] font-bold leading-4 text-white">
-            {chat.unread}
-          </span>
-        ) : null}
       </Link>
     </li>
+  );
+}
+
+/** An empty tab: where chats come from, and for a buyer somewhere to start one. */
+function EmptyPanel({ role }: { role: Role }) {
+  const t = useTranslations("FloatingMessages");
+  return (
+    <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+      <span className="grid size-16 place-items-center rounded-full bg-[var(--color-brand-soft)]">
+        <WatchingMark className="size-11" looking={null} count={0} />
+      </span>
+      <p className="mt-1 text-base font-bold">{t(`emptyTitle.${role}`)}</p>
+      <p className="text-sm leading-relaxed text-[var(--color-muted-foreground)]">{t(`empty.${role}`)}</p>
+      {role === "buying" ? (
+        <div className="mt-2 grid w-full gap-2">
+          <Link
+            href="/training"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--color-brand)] px-4 text-sm font-bold text-white"
+          >
+            {t("findWorkshop")}
+          </Link>
+          <Link
+            href="/marketplace"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--color-brand-soft)] px-4 text-sm font-bold text-[var(--color-brand)]"
+          >
+            {t("browseMarket")}
+          </Link>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

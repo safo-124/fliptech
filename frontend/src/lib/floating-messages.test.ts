@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import type { ChatRole, ChatSummary } from "./account-api";
-import { firstTab, forTab, hiddenOn, inOrder, topicOf, withCount } from "./floating-messages";
+import {
+  applyFilter,
+  chatTime,
+  dayGroup,
+  filtersFor,
+  firstTab,
+  forTab,
+  hiddenOn,
+  initialsOf,
+  inOrder,
+  topicOf,
+  topicTag,
+  withCount,
+} from "./floating-messages";
 
 const role = (name: ChatRole["role"], unread = 0, waiting = 0): ChatRole => ({ role: name, unread, waiting });
 
@@ -30,13 +43,13 @@ function chat(id: number, fields: Partial<ChatSummary> & { from?: "buyer" | "sel
 
 describe("hiddenOn", () => {
   it("stays away from the chats, paying, the map and a lesson playing", () => {
-    for (const path of ["/inbox", "/inbox/4", "/account/chats/9", "/map", "/marketplace/checkout/3", "/trainer/join", "/learn/accra/braids"]) {
+    for (const path of ["/inbox", "/inbox/4", "/account/chats/9", "/map", "/marketplace/checkout/3", "/trainer/join", "/learn/accra/braids", "/account"]) {
       expect(hiddenOn(path)).toBe(true);
     }
   });
 
   it("shows everywhere else, the course list and saved lessons included", () => {
-    for (const path of ["/", "/marketplace", "/learn", "/learn/mine", "/learn/saved", "/account", "/trainer/dashboard"]) {
+    for (const path of ["/", "/marketplace", "/learn", "/learn/mine", "/learn/saved", "/account/learning", "/trainer/dashboard"]) {
       expect(hiddenOn(path)).toBe(false);
     }
   });
@@ -93,5 +106,38 @@ describe("withCount", () => {
     expect(withCount("Fliiptech", 2)).toBe("(2) Fliiptech");
     expect(withCount("(2) Fliiptech", 5)).toBe("(5) Fliiptech");
     expect(withCount("(5) Fliiptech", 0)).toBe("Fliiptech");
+  });
+});
+
+describe("the panel's filters and rows", () => {
+  it("offers Waiting only to a shop or a workshop, and filters by it", () => {
+    expect(filtersFor("buying")).toEqual(["all", "unread"]);
+    expect(filtersFor("teaching")).toEqual(["all", "waiting", "unread"]);
+    const asked = chat(1, { from: "buyer" });
+    const answered = chat(2, { unread: 1 });
+    expect(applyFilter([asked, answered], "selling", "waiting")).toEqual([asked]);
+    expect(applyFilter([asked, answered], "selling", "unread")).toEqual([answered]);
+  });
+
+  it("makes initials, a day heading and a time", () => {
+    expect(initialsOf("Adenta Hairdressing Enterprise")).toBe("AH");
+    const now = new Date(2026, 11, 2, 15, 0);
+    expect(dayGroup(new Date(2026, 11, 2, 9, 5).toISOString(), now)).toBe("today");
+    expect(dayGroup(new Date(2026, 11, 1, 9, 5).toISOString(), now)).toBe("earlier");
+    expect(chatTime(new Date(2026, 11, 2, 9, 5).toISOString(), "en-GB", now)).toBe("09:05");
+    expect(chatTime(new Date(2026, 10, 30, 9, 5).toISOString(), "en-GB", now)).toBe("Mon");
+    expect(chatTime(new Date(2026, 9, 3, 9, 5).toISOString(), "en-GB", now)).toBe("3 Oct");
+  });
+
+  it("tags a chat with its product or course", () => {
+    const about = chat(4);
+    about.last = { ...about.last!, product: { id: 9, name: "Metal gate", price: "900", photo: "p.jpg" } };
+    expect(topicTag(about)).toEqual({ label: "Metal gate", photo: "p.jpg", course: false });
+    about.last = {
+      ...about.last!,
+      product: null,
+      course: { reference: "r", title: "Braiding", fee: "600", starts: null, listed: true },
+    };
+    expect(topicTag(about)).toEqual({ label: "Braiding · GH₵600", photo: null, course: true });
   });
 });
