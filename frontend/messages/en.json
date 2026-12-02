@@ -1233,9 +1233,34 @@
     "unread": "unread",
     "loading": "Loading messages",
     "empty": {
-      "buying": "No chats yet. Message a shop or a workshop from its page.",
-      "selling": "No messages from buyers yet.",
-      "teaching": "No messages from trainees yet."
+      "buying": "Ask a workshop about its next intake, or a shop about a product. The chat shows up here, and your number stays hidden until you choose to share it.",
+      "selling": "When someone asks about one of your products, it shows up here.",
+      "teaching": "When someone asks about your training, it shows up here."
+    },
+    "emptyTitle": {
+      "buying": "No messages yet",
+      "selling": "No messages from buyers yet",
+      "teaching": "No messages from trainees yet"
+    },
+    "findWorkshop": "Find a workshop",
+    "browseMarket": "Browse the marketplace",
+    "filtersLabel": "Show",
+    "filter": {
+      "all": "All",
+      "unread": "Unread",
+      "waiting": "Waiting"
+    },
+    "day": {
+      "today": "Today",
+      "earlier": "Earlier"
+    },
+    "waitingTag": "Waiting for your reply",
+    "noneUnread": "Nothing unread.",
+    "noneWaiting": "Nobody is waiting for a reply.",
+    "kind": {
+      "shop": "Shop",
+      "workshop": "Workshop",
+      "person": "Customer"
     },
     "you": "You: {text}",
     "sharedNumber": "Shared a phone number",
