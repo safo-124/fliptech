@@ -99,8 +99,10 @@ export const trainerVideos = {
    * Say what is coming. Refused now, before any data is spent, if it would
    * not fit, or without the trainer's word that it follows the guidelines.
    */
-  start: (title: string, file: PickedVideo, agreedToGuidelines: boolean) =>
+  start: (title: string, file: PickedVideo, agreedToGuidelines: boolean, course?: number | null) =>
     postJson<TrainerVideo>(VIDEOS, {
+      // One of the centre's online courses; left out, its first.
+      ...(course ? { course } : {}),
       title,
       name: file.name,
       size: file.size,

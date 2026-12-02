@@ -1106,6 +1106,7 @@ class CourseToolsView(APIView):
         offer = (
             CourseOffer.objects.select_related("provider")
             .filter(provider__area__slug=area_slug, provider__slug=slug)
+            .order_by("created_at", "pk")
             .first()
         )
         if offer is None:

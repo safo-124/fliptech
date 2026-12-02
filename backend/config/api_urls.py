@@ -327,6 +327,16 @@ urlpatterns = [
         name="trainer-course-detail",
     ),
     path(
+        "trainer/online-courses/",
+        trainer_courses.TrainerOnlineCoursesView.as_view(),
+        name="trainer-online-courses",
+    ),
+    path(
+        "trainer/online-courses/<int:pk>/",
+        trainer_courses.TrainerOnlineCourseView.as_view(),
+        name="trainer-online-course",
+    ),
+    path(
         "trainer/courses/<int:pk>/copy/",
         trainer_courses.TrainerCourseCopyView.as_view(),
         name="trainer-course-copy",

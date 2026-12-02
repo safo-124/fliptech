@@ -224,7 +224,9 @@ export function TrainerVideos({listingLive, tradeSlug}: {listingLive: boolean; t
     setError(null);
     let video: TrainerVideo;
     try {
-      video = await startTrainerVideo(title.trim(), file, agreed);
+      // Opened from one course's studio ("Add a lesson"): the lesson is for it.
+      const course = Number(new URLSearchParams(window.location.search).get("course")) || null;
+      video = await startTrainerVideo(title.trim(), file, agreed, course);
     } catch (reason) {
       if (
         reason instanceof TrainerApiError &&

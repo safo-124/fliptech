@@ -52,6 +52,8 @@ from .models import (
     LessonPlayDay,
     LessonProgress,
     LessonQuestion,
+    first_offer_or_create,
+    offer_of,
 )
 
 logger = logging.getLogger(__name__)
@@ -77,6 +79,29 @@ class TrainerView(APIView):
         if provider is None:
             raise NotFound(_("Create your workshop details first."))
         return provider
+
+    def offer(self, request):
+        """The online course this request is about: ?course=<id>, one of the
+        centre's; the first when none is named."""
+        provider = self.provider(request)
+        wanted = request.query_params.get("course")
+        if wanted:
+            offer = CourseOffer.objects.filter(provider=provider, pk=wanted).first()
+            if offer is None:
+                raise NotFound(_("No such course."))
+            return offer
+        return first_offer_or_create(provider)
+
+
+def lessons_of(offer):
+    """The lessons of one online course: for the first, also any lesson
+    saved before courses were named (course empty)."""
+    from django.db.models import Q
+
+    videos = offer.provider.videos.all()
+    if offer.pk == first_offer_or_create(offer.provider).pk:
+        return videos.filter(Q(course=offer) | Q(course__isnull=True))
+    return videos.filter(course=offer)
 
 
 def parse_day_or_time(value):
@@ -111,13 +136,14 @@ def course_title_fallback(provider):
     """What the course is called while its own title is empty."""
     from .learner import course_title
 
-    if hasattr(provider, "course_offer"):
-        offer_title = provider.course_offer.title
-        provider.course_offer.title = ""
+    offer = offer_of(provider)
+    if offer is not None:
+        offer_title = offer.title
+        offer.title = ""
         try:
             return course_title(provider)
         finally:
-            provider.course_offer.title = offer_title
+            offer.title = offer_title
     return course_title(provider)
 
 
@@ -130,6 +156,7 @@ def _trade_slug(provider):
 
 def details_payload(offer):
     return {
+        "id": offer.pk,
         # Its own name; empty falls back (courses.learner.course_title).
         "title": offer.title,
         "title_fallback": course_title_fallback(offer.provider),
@@ -153,9 +180,11 @@ def details_payload(offer):
         "on_sale": offer.on_sale,
         "featured_until": offer.featured_until if offer.is_featured else None,
         # Where learners find it, once it has an approved lesson and is live.
+        # Only the centre's first course has a page learners see, for now.
         "course_path": (
             f"/learn/{offer.provider.area.slug}/{offer.provider.slug}"
             if offer.provider.status == offer.provider.Status.PUBLISHED
+            and offer.pk == first_offer_or_create(offer.provider).pk
             and offer.provider.videos.shown().exists()
             else None
         ),
@@ -165,12 +194,11 @@ def details_payload(offer):
 class StudioDetailsView(TrainerView):
     @extend_schema(responses={200: None})
     def get(self, request):
-        offer, _created = CourseOffer.objects.get_or_create(provider=self.provider(request))
-        return Response(details_payload(offer))
+        return Response(details_payload(self.offer(request)))
 
     @extend_schema(request=None, responses={200: None})
     def patch(self, request):
-        offer, _created = CourseOffer.objects.get_or_create(provider=self.provider(request))
+        offer = self.offer(request)
         data = request.data
         fields = []
         for name, limit in (
@@ -241,6 +269,7 @@ def lesson_payload(video, request=None):
 
     return {
         "id": video.id,
+        "course": video.course_id,
         "title": video.title,
         "status": video.status,
         "position": video.position,
@@ -263,8 +292,7 @@ class StudioLessonsView(TrainerView):
 
     @extend_schema(responses={200: None})
     def get(self, request):
-        provider = self.provider(request)
-        lessons = provider.videos.in_course_order().prefetch_related("captions")
+        lessons = lessons_of(self.offer(request)).in_course_order().prefetch_related("captions")
         return Response(
             {
                 "lessons": [lesson_payload(video, request) for video in lessons],
@@ -278,11 +306,10 @@ class StudioLessonsView(TrainerView):
     def put(self, request):
         """The new order: [{id, section}], first to last. Lessons left out
         keep their place after these."""
-        provider = self.provider(request)
         items = request.data.get("lessons")
         if not isinstance(items, list) or not items:
             return _bad("lessons", _("Send the lessons in their new order."))
-        mine = {video.pk: video for video in provider.videos.all()}
+        mine = {video.pk: video for video in lessons_of(self.offer(request))}
         seen = []
         for item in items:
             try:
@@ -329,6 +356,15 @@ class StudioLessonView(TrainerView):
         if "description" in request.data:
             video.description = str(request.data.get("description") or "").strip()[:2000]
             fields.append("description")
+        if "course" in request.data:
+            # Moving the lesson to another of the centre's online courses.
+            target = CourseOffer.objects.filter(
+                provider_id=video.provider_id, pk=request.data.get("course")
+            ).first()
+            if target is None:
+                return _bad("course", _("That is not one of your courses."))
+            video.course = target
+            fields.append("course")
         if fields:
             video.save(update_fields=[*fields, "updated_at"])
         return Response(lesson_payload(video, request))
@@ -787,7 +823,7 @@ def confirm_boost(reference, data):
             # "Featured" (CourseOffer.featured_until) is staff's alone now.
             # The offer's row is locked so two payments landing together for
             # one workshop queue up rather than overlap.
-            CourseOffer.objects.select_for_update().get_or_create(provider=boost.provider)
+            (first_offer_or_create(boost.provider), False)
             now = timezone.now()
             latest = (
                 CourseBoost.objects.filter(

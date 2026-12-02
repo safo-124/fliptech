@@ -249,6 +249,7 @@ class TrainerCoursesView(_TrainerCourses):
                 "editable": provider.status in EDITABLE_STATUSES,
                 "listing_live": provider.status == Provider.Status.PUBLISHED,
                 "results": [course_payload(course) for course in courses],
+                "online": online_courses(provider),
             }
         )
 
@@ -326,3 +327,123 @@ class TrainerCourseCopyView(_TrainerCourses):
         copy.full_clean()
         copy.save()
         return Response(course_payload(_fresh(copy)), status=status.HTTP_201_CREATED)
+
+
+# --------------------------------------------------------------------------
+# Online courses: lessons people watch (courses.CourseOffer, several per centre)
+
+
+def online_payload(offer, first_id):
+    from courses.models import LessonProgress
+    from courses.studio import lessons_of
+
+    lessons = lessons_of(offer)
+    return {
+        "id": offer.pk,
+        "title": offer.title or offer.provider.name,
+        "is_first": offer.pk == first_id,
+        "is_active": offer.is_active,
+        "price": format(offer.price, ".2f") if offer.price else None,
+        "lessons": lessons.count(),
+        "lessons_live": lessons.filter(status="approved").count(),
+        "learners": LessonProgress.objects.filter(course=offer)
+        .values("trainee")
+        .distinct()
+        .count(),
+        # The studio, for this course: details, lessons, price.
+        "studio_path": f"/trainer/course?course={offer.pk}",
+    }
+
+
+def online_courses(provider):
+    from courses.models import CourseOffer
+
+    offers = list(CourseOffer.objects.filter(provider=provider).order_by("created_at", "pk"))
+    if not offers:
+        return []
+    return [online_payload(offer, offers[0].pk) for offer in offers]
+
+
+def _unique_slug(provider, title):
+    from django.utils.text import slugify
+
+    from courses.models import CourseOffer
+
+    base = (slugify(title) or "course")[:70]
+    slug, n = base, 2
+    while CourseOffer.objects.filter(provider=provider, slug=slug).exists():
+        slug, n = f"{base}-{n}", n + 1
+    return slug
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class TrainerOnlineCoursesView(_TrainerCourses):
+    """POST {"title"}: a new online course, empty, paid to the same account as
+    the centre's others. Its lessons are added in the studio."""
+
+    @extend_schema(request=None, responses={201: None})
+    def post(self, request):
+        from courses.models import CourseOffer, first_offer_or_create
+
+        provider = self.provider(request, editing=True)
+        title = " ".join(str(request.data.get("title") or "").split())[:120]
+        if len(title) < 3:
+            return Response(
+                {"title": [_("Give the course a name people will recognise.")]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        first = first_offer_or_create(provider)
+        if (
+            not first.title
+            and not CourseOffer.objects.filter(provider=provider).exclude(pk=first.pk).exists()
+            and not first.provider.videos.exists()
+        ):
+            # The centre had no online course yet: this is it.
+            offer = first
+            offer.title = title
+            offer.save(update_fields=["title", "updated_at"])
+        else:
+            offer = CourseOffer.objects.create(
+                provider=provider,
+                title=title,
+                slug=_unique_slug(provider, title),
+                paystack_subaccount=first.paystack_subaccount,
+                payout_bank_code=first.payout_bank_code,
+                payout_bank_name=first.payout_bank_name,
+                payout_account_last4=first.payout_account_last4,
+                payout_account_name=first.payout_account_name,
+            )
+        return Response(online_payload(offer, first.pk), status=status.HTTP_201_CREATED)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class TrainerOnlineCourseView(_TrainerCourses):
+    """PATCH {"is_active"}: pause an online course or show it again. The
+    centre's first course is its course page, so it is not paused here."""
+
+    @extend_schema(request=None, responses={200: None})
+    def patch(self, request, pk):
+        from courses.models import CourseOffer, first_offer_or_create
+
+        provider = self.provider(request, editing=True)
+        offer = CourseOffer.objects.filter(provider=provider, pk=pk).first()
+        if offer is None:
+            raise NotFound(_("No such course."))
+        active = request.data.get("is_active")
+        if not isinstance(active, bool):
+            return Response(
+                {"is_active": [_("Say whether the course is shown.")]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        first = first_offer_or_create(provider)
+        if offer.pk == first.pk and not active:
+            return Response(
+                {
+                    "detail": _("This is your main online course, so it stays on show."),
+                    "code": "first_course",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        offer.is_active = active
+        offer.save(update_fields=["is_active", "updated_at"])
+        return Response(online_payload(offer, first.pk))

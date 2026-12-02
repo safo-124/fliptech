@@ -47,7 +47,14 @@ from trainees.access import own_trainee_account
 from . import paystack
 from .access import gate_for, gate_for_file, offer_for
 from .learner import learner_state
-from .models import MAX_PRICE, MIN_PRICE, CourseOffer, CoursePromoCode, CoursePurchase
+from .models import (
+    MAX_PRICE,
+    MIN_PRICE,
+    CoursePromoCode,
+    CoursePurchase,
+    first_offer_or_create,
+    offer_of,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +125,7 @@ class TrainerCourseView(APIView):
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-        offer, _created = CourseOffer.objects.get_or_create(provider=provider)
+        offer, _created = (first_offer_or_create(provider), False)
         if price is not None:
             if not paystack.enabled():
                 return Response(
@@ -190,7 +197,7 @@ class TrainerPayoutView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        offer, _created = CourseOffer.objects.get_or_create(provider=provider)
+        offer, _created = (first_offer_or_create(provider), False)
         try:
             code = paystack.save_subaccount(
                 existing_code=offer.paystack_subaccount,
@@ -336,7 +343,7 @@ class CourseBuyView(APIView):
                 amount_pesewas=purchase.amount_pesewas,
                 reference=purchase.reference,
                 callback_url=callback,
-                subaccount=course.course_offer.paystack_subaccount,
+                subaccount=offer_of(course).paystack_subaccount,
                 # Fliiptech's share, the same for every course whatever the
                 # subaccount was set up with.
                 transaction_charge=course_commission_pesewas(purchase.amount_pesewas),

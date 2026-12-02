@@ -3261,7 +3261,10 @@
     "previewNeeds": "What learners need",
     "previewLevel": "Level: {level}",
     "titleLabel": "Course title",
-    "titleHelp": "What learners see at the top of the course page and on their certificate. Leave it empty to use the name shown in grey."
+    "titleHelp": "What learners see at the top of the course page and on their certificate. Leave it empty to use the name shown in grey.",
+    "whichCourse": "Course:",
+    "pausedCourse": "paused",
+    "moveTo": "Move to course"
   },
   "SiteSearch": {
     "metaTitle": "Search",
@@ -3632,7 +3635,7 @@
     "atWorkshop": "At my workshop",
     "atWorkshopBody": "Trainees come to you. Fee, start dates, places.",
     "online": "Online videos",
-    "onlineBody": "Lessons people watch on their phone. Free or paid. Set up on the Videos tab.",
+    "onlineBody": "Lessons people watch on their phone. Free or paid. You add the videos next.",
     "cancel": "Cancel",
     "paused": "Paused",
     "pausedBody": "Hidden from trainees. Its enquiries and reviews are kept.",
@@ -3687,6 +3690,15 @@
     "monthly": "Every month",
     "stages": "At set points in the course",
     "save": "Save course",
-    "liveNote": "Goes live on your page as soon as you save."
+    "liveNote": "Goes live on your page as soon as you save.",
+    "onlineNewTitle": "Add an online course",
+    "onlinePlaceholder": "For example: Tiling for beginners",
+    "onlineNext": "Next you add its lessons, a short description and, if you like, a price.",
+    "onlineCreate": "Create and add lessons",
+    "onlineFacts": "{lessons, plural, one {# lesson} other {# lessons}} · {learners, plural, one {# learner} other {# learners}}",
+    "free": "Free",
+    "onlineSoon": "Learners will see this course once Fliiptech opens more than one online course per centre. Add its lessons now.",
+    "lessonsAndPage": "Lessons and page",
+    "addLessons": "Add lessons"
   }
 }

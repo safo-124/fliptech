@@ -1501,6 +1501,14 @@ class Bundle(TimeStampedModel):
         default=10, validators=[MinValueValidator(0), MaxValueValidator(50)]
     )
     includes_course = models.BooleanField(default=True)
+    # Which of the workshop's online courses it includes. Empty: its first.
+    course = models.ForeignKey(
+        "courses.CourseOffer",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="bundles",
+    )
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -1508,6 +1516,18 @@ class Bundle(TimeStampedModel):
 
     def __str__(self):
         return self.title
+
+    def save(self, *args, **kwargs):
+        if self.course_id is None and self.includes_course:
+            from courses.models import primary_offer_id
+
+            provider_id = (
+                SellerAccount.objects.filter(pk=self.seller_id)
+                .values_list("provider_id", flat=True)
+                .first()
+            )
+            self.course_id = primary_offer_id(provider_id)
+        super().save(*args, **kwargs)
 
 
 class BundleItem(models.Model):

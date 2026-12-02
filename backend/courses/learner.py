@@ -187,7 +187,9 @@ def certificate_name_problem(name):
 def course_title(course):
     """What the course is called: its own title, else the workshop's first
     in-person course, else the workshop's name."""
-    offer = getattr(course, "course_offer", None)
+    from .models import offer_of
+
+    offer = offer_of(course)
     try:
         if offer is not None and offer.title.strip():
             return offer.title.strip()

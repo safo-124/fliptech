@@ -110,7 +110,7 @@ def publishes_straight_away(provider):
     )
 
 
-def start_upload(provider, *, title, name, size, actor, agreed_to_guidelines=False):
+def start_upload(provider, *, title, name, size, actor, agreed_to_guidelines=False, course=None):
     """A new video, ready to receive its file. Raises VideoRefused.
 
     Every check that can be made before a byte is sent is made here. Length
@@ -150,6 +150,7 @@ def start_upload(provider, *, title, name, size, actor, agreed_to_guidelines=Fal
     last = provider.videos.aggregate(last=Max("position"))["last"] or 0
     return ProviderVideo.objects.create(
         provider=provider,
+        course=course,
         position=last + 1,
         title=title.strip(),
         status=ProviderVideo.Status.UPLOADING,
