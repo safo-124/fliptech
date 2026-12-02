@@ -27,6 +27,7 @@ import { openSignIn } from "@/lib/sign-in";
 import { tradeClass } from "@/lib/trades";
 import styles from "./search.module.css";
 import type { ProviderCard, SearchTrade, SiteSearch } from "@/lib/types";
+import {courseHref} from "@/lib/course-href";
 
 /** Wait this long after a key before searching: one request per pause, not per letter. */
 const TYPE_DELAY_MS = 180;
@@ -474,8 +475,8 @@ function Courses({ results }: { results: SiteSearch }) {
       <SectionHead icon={PlayCircle} title={t("courses")} count={results.courses.count} href={href} />
       <ul className={styles.tiles}>
         {results.courses.results.map((course) => (
-          <li key={course.id}>
-            <Link href={`/learn/${course.area_slug}/${course.slug}`} className="group block">
+          <li key={course.course_id ?? course.id}>
+            <Link href={courseHref(course)} className="group block">
               <span className="relative block aspect-video overflow-hidden rounded-xl bg-[var(--color-muted)]">
                 {course.poster ? (
                   <Image src={course.poster} alt="" fill sizes="(min-width: 768px) 25vw, 50vw" className="object-cover transition-transform duration-500 group-hover:scale-[1.03]" />

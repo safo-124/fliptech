@@ -1,4 +1,5 @@
 import { API_URL } from "./config";
+import { courseQuery } from "./course-route";
 import { token } from "./session";
 import type { ChatRole } from "./messages";
 import type {
@@ -189,10 +190,16 @@ export const api = {
   enquire: (body: { phone: string; programme_id: number; intake_id?: number | null; trainee_name: string; message: string }) =>
     postJson<EnquiryConfirmation>("/api/enquiries/", body),
 
-  course: (area: string, slug: string) => getJson<CourseDetail>(`/api/courses/${area}/${slug}/`),
-  courseAccess: (area: string, slug: string) => getJson<CourseAccess>(`/api/courses/${area}/${slug}/access/`),
-  buyCourse: (area: string, slug: string, code?: string) =>
-    postJson<{ authorization_url: string; reference: string }>(`/api/courses/${area}/${slug}/buy/`, code ? { code } : {}),
+  // `course`: one of the centre's other online courses (its slug); none for the first.
+  course: (area: string, slug: string, course?: string) =>
+    getJson<CourseDetail>(`/api/courses/${area}/${slug}/${courseQuery(course)}`),
+  courseAccess: (area: string, slug: string, course?: string) =>
+    getJson<CourseAccess>(`/api/courses/${area}/${slug}/access/${courseQuery(course)}`),
+  buyCourse: (area: string, slug: string, code?: string, course?: string) =>
+    postJson<{ authorization_url: string; reference: string }>(
+      `/api/courses/${area}/${slug}/buy/${courseQuery(course)}`,
+      code ? { code } : {},
+    ),
   verifyCourse: (reference: string) =>
     postJson<{ status: string; owned: boolean }>(`/api/payments/${reference}/verify/`),
   /** Where the learner is, and the stretches played since the last report (lib/played.ts). */
@@ -286,9 +293,10 @@ export const api = {
   /** The shop, for its workshop's trade (the new item's default). */
   sellerAccount: () => getJson<{ workshop: { trade_id: number | null } | null }>("/api/seller/account/"),
   sellerId: () => getJson<{ status: string; status_label: string; level: string; takes_payments: boolean; note: string }>("/api/seller/id/"),
-  courseTools: (area: string, slug: string) =>
-    getJson<{ chosen: boolean; tools: string[]; products: ProductCard[] }>(`/api/courses/${area}/${slug}/tools/`),
-  courseBundles: (area: string, slug: string) => getJson<{ results: Bundle[] }>(`/api/courses/${area}/${slug}/bundles/`),
+  courseTools: (area: string, slug: string, course?: string) =>
+    getJson<{ chosen: boolean; tools: string[]; products: ProductCard[] }>(`/api/courses/${area}/${slug}/tools/${courseQuery(course)}`),
+  courseBundles: (area: string, slug: string, course?: string) =>
+    getJson<{ results: Bundle[] }>(`/api/courses/${area}/${slug}/bundles/${courseQuery(course)}`),
   bundle: (id: number | string) => getJson<Bundle>(`/api/bundles/${id}/`),
   buyBundle: (id: number, body: { phone: string; name: string; fulfilment: "pickup" | "delivery"; note?: string }) =>
     postJson<{ authorization_url: string; reference: string }>(`/api/bundles/${id}/orders/`, body),

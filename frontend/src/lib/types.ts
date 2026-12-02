@@ -194,6 +194,12 @@ export type CourseCard = {
   sponsored?: boolean;
   /** The first lesson, free to anybody signed in, for "Watch free lesson". */
   free_lesson?: { id: number; seconds: number | null } | null;
+  /** Which of the centre's online courses ("id" and "slug" are the centre's). */
+  course_id?: number | null;
+  /** Empty for the centre's first course, which is at the centre's address. */
+  course_slug?: string;
+  /** Its page: /learn/<area>/<centre>, or /learn/<area>/<centre>/<course>. */
+  path?: string;
 };
 
 export type CourseLevel = "beginner" | "intermediate" | "advanced";
@@ -214,8 +220,12 @@ export type CourseDetail = {
     tools: string[];
     level: CourseLevel | "";
     sale_ends_at: string | null;
+    /** False while the trainer has paused it: its buyers keep it, nobody new buys. */
+    for_sale?: boolean;
   };
   ratings: RatingSummary;
+  /** The centre's other online courses. */
+  other_courses?: CourseCard[];
   /** The workshop's in-person programmes, offered once the videos are done. */
   programmes: {
     id: number;
@@ -316,6 +326,8 @@ export type ProviderDetail = ProviderCard & {
     languages: string[];
   } | null;
   videos: ProviderVideo[];
+  /** Every online course of the centre on show, as /learn lists them. */
+  online_courses?: CourseCard[];
   programmes: Programme[];
   verifications: Verification[];
   government_status_detail: GovernmentStatusDetail;
@@ -997,7 +1009,14 @@ export type Bundle = {
   percent_off: number;
   is_active: boolean;
   includes_course: boolean;
-  course: {name: string; price: string | null; path: string; area_slug: string; slug: string} | null;
+  course: {
+    name: string;
+    price: string | null;
+    path: string;
+    area_slug: string;
+    slug: string;
+    course_slug?: string;
+  } | null;
   items: {product: {id: number; name: string; price: string | null; photo: string | null}; quantity: number}[];
   seller: {id: number; business_name: string};
   full_price: string | null;

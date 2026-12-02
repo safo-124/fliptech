@@ -7,6 +7,7 @@ import {useEffect, useId, useRef, useState} from "react";
 
 import {searchEverything} from "@/lib/search-api";
 import type {SiteSearch} from "@/lib/types";
+import {courseHref} from "@/lib/course-href";
 
 /**
  * The header's search, as a panel over the page: type, see workshops,
@@ -65,8 +66,8 @@ function groups(results: SiteSearch, labels: SearchPaletteLabels): {label: strin
     {
       label: labels.courses,
       items: results.courses.results.slice(0, 3).map((course) => ({
-        key: `c-${course.id}`,
-        href: `/learn/${course.area_slug}/${course.slug}`,
+        key: `c-${course.course_id ?? course.id}`,
+        href: courseHref(course),
         title: course.title || course.name,
         sub: course.name,
         icon: <PlayCircle aria-hidden="true" className={icon} />,

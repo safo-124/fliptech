@@ -418,12 +418,16 @@ class ProviderVideoSerializer(serializers.ModelSerializer):
         ]
 
     def _gate(self, obj):
-        from courses.access import gate_for
+        from courses.access import course_of, gate_for
 
+        # One course's lessons share the gate their caller made for it.
+        if self.context.get("gate") is not None:
+            return self.context["gate"]
         gates = self.context.setdefault("gates", {})
-        if obj.provider_id not in gates:
-            gates[obj.provider_id] = gate_for(obj.provider, self.context.get("viewer"))
-        return gates[obj.provider_id]
+        key = (obj.provider_id, obj.course_id)
+        if key not in gates:
+            gates[key] = gate_for(course_of(obj), self.context.get("viewer"))
+        return gates[key]
 
     @extend_schema_field(serializers.ChoiceField(choices=["upload", "youtube"]))
     def get_kind(self, obj):
@@ -494,6 +498,7 @@ class ProviderDetailSerializer(ProviderListSerializer):
     entrance_photo = serializers.SerializerMethodField()
     master = serializers.SerializerMethodField()
     videos = serializers.SerializerMethodField()
+    online_courses = serializers.SerializerMethodField()
     programmes = serializers.SerializerMethodField()
     verifications = VerificationBadgeSerializer(many=True, read_only=True)
     government_status_detail = serializers.SerializerMethodField()
@@ -509,6 +514,7 @@ class ProviderDetailSerializer(ProviderListSerializer):
             "owner_name",
             "photos",
             "videos",
+            "online_courses",
             "programmes",
             "verifications",
             "government_status_detail",
@@ -560,15 +566,23 @@ class ProviderDetailSerializer(ProviderListSerializer):
         not public. ProviderBySlugView prefetches them; anything else queries."""
         videos = getattr(obj, "shown_videos", None)
         if videos is None:
-            videos = obj.videos.shown().in_course_order()
+            videos = obj.videos.shown().in_first_course().in_course_order()
         from courses.access import gate_for
 
         # The listing is cached and served to everybody, so it is always the
         # stranger's view: locked lessons go without their files. The course
         # page fetches what this viewer may watch separately.
         videos = list(videos)
-        context = {**self.context, "gates": {obj.pk: gate_for(obj, None, videos=videos)}}
+        context = {**self.context, "gate": gate_for(obj, None, videos=videos)}
         return ProviderVideoSerializer(videos, many=True, context=context).data
+
+    @extend_schema_field(OpenApiTypes.OBJECT)
+    def get_online_courses(self, obj):
+        """Every online course of the centre on show, as /learn lists them."""
+        from .learning import CourseCardSerializer, _courses
+
+        rows = _courses().filter(pk=obj.pk).order_by("course_offer_id")
+        return CourseCardSerializer(rows, many=True, context=self.context).data
 
     @extend_schema_field(ProgrammeSerializer(many=True))
     def get_programmes(self, obj):

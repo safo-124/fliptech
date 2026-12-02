@@ -14,6 +14,7 @@ import { StarPicker, Stars } from "./Stars";
 export function CourseReviews({
   area,
   slug,
+  course = null,
   initial,
   mine,
   canReview,
@@ -23,6 +24,8 @@ export function CourseReviews({
 }: {
   area: string;
   slug: string;
+  /** One of the centre's other online courses (its slug); null for the first. */
+  course?: string | null;
   initial: RatingSummary;
   mine: CourseReview | null;
   canReview: boolean;
@@ -42,13 +45,13 @@ export function CourseReviews({
   const names = [t("star1"), t("star2"), t("star3"), t("star4"), t("star5")];
 
   useEffect(() => {
-    getCourseReviews(area, slug)
+    getCourseReviews(area, slug, course)
       .then((reply) => {
         setSummary(reply.summary);
         setReviews(reply.results);
       })
       .catch(() => setReviews([]));
-  }, [area, slug]);
+  }, [area, slug, course]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -56,7 +59,7 @@ export function CourseReviews({
     setBusy(true);
     setProblem(null);
     try {
-      const reply = await sendCourseReview(area, slug, rating, body);
+      const reply = await sendCourseReview(area, slug, rating, body, course);
       setSummary(reply.summary);
       setReviews((list) => [reply.review, ...(list ?? []).filter((r) => r.id !== reply.review.id)]);
       setThanks(true);

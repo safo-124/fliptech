@@ -8,6 +8,7 @@ import {useEffect, useState} from "react";
 import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {getMyCourses} from "@/lib/course-api";
 import type {MyCourse} from "@/lib/types";
+import {courseHref} from "@/lib/course-href";
 
 /**
  * The learning half of /account, next to the shopping half: courses in
@@ -45,9 +46,9 @@ export function LearningCard() {
             {going.map((item) => {
               const percent = item.total ? Math.round((item.done / item.total) * 100) : 0;
               return (
-                <li key={item.course.id}>
+                <li key={item.course.course_id ?? item.course.id}>
                   <Link
-                    href={`/learn/${item.course.area_slug}/${item.course.slug}`}
+                    href={courseHref(item.course)}
                     className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] p-3 hover:bg-[var(--color-brand-soft)]"
                   >
                     <PlayCircle aria-hidden className="size-8 shrink-0 text-[var(--color-brand)]" />

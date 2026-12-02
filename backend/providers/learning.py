@@ -17,7 +17,9 @@ from django.db.models import (
     BooleanField,
     Case,
     Count,
+    Exists,
     F,
+    FilteredRelation,
     IntegerField,
     Max,
     OuterRef,
@@ -48,56 +50,81 @@ from .serializers import ProviderVideoSerializer
 APPROVED = Q(videos__status=ProviderVideo.Status.APPROVED)
 
 
-def _courses():
-    """Published workshops with at least one approved lesson, newest first.
+def _of_row(rows):
+    """Rows of the online course a listing row stands for: its own, and for a
+    centre's first course also rows saved before courses were named."""
+    return rows.filter(
+        Q(course_id=OuterRef("course_offer_id"))
+        | Q(course__isnull=True, provider_id=OuterRef("null_owner"))
+    )
 
-    Videos are the only many-valued join here, so the count and the sum are
-    each over one workshop's videos and nothing else. The trade filter is a
-    subquery for the same reason: joining courses as well would count every
-    lesson once per course.
+
+def _count(rows, value, how):
+    return Subquery(rows.order_by().values("provider_id").annotate(v=how(value)).values("v")[:1])
+
+
+def _courses(*, listed=True):
+    """One row per online course: a published centre (a Provider, with the
+    course's fields annotated, `course_offer_id` among them), for each of its
+    courses with at least one approved lesson. Newest first.
+
+    `listed`: only courses on show; a paused one still has its page, for
+    those who bought it (not for sale, not on any list).
+
+    Counts and sums are subqueries, each over one course's own rows, so the
+    join to the courses never counts a lesson twice.
     """
     from courses.models import CourseOffer, CourseReview, LessonPlayDay
-    from courses.promotion import is_sponsored
+    from courses.promotion import running
 
     now = timezone.now()
-    reviews = CourseReview.objects.filter(provider=OuterRef("pk"), is_hidden=False).values(
-        "provider"
-    )
-    recent_plays = (
-        LessonPlayDay.objects.filter(
-            provider=OuterRef("pk"), day__gte=timezone.localdate() - timedelta(days=30)
-        )
-        .values("provider")
-        .annotate(total=Sum("plays"))
-        .values("total")[:1]
-    )
-    # The centre's first online course: the one this page is about.
     offers = CourseOffer.objects.filter(provider=OuterRef("pk")).order_by("created_at", "pk")
-    in_first = APPROVED & (Q(videos__course__isnull=True) | Q(videos__course_id=F("first_offer")))
+    condition = Q(course_offers__is_active=True) if listed else Q()
+    lessons = _of_row(ProviderVideo.objects.filter(status=ProviderVideo.Status.APPROVED))
+    reviews = _of_row(CourseReview.objects.filter(is_hidden=False))
+    plays = _of_row(
+        LessonPlayDay.objects.filter(day__gte=timezone.localdate() - timedelta(days=30))
+    )
+    zero = {"output_field": IntegerField()}
     return (
         Provider.objects.published()
-        # A boost running now: "Sponsored", in its spots only
-        # (courses/promotion.py). "Featured" below is staff's own pick.
-        .annotate(sponsored=is_sponsored())
+        .annotate(listed_offer=FilteredRelation("course_offers", condition=condition))
         .annotate(
+            course_offer_id=F("listed_offer__pk"),
+            course_slug=F("listed_offer__slug"),
             first_offer=Subquery(offers.values("pk")[:1]),
-            offer_featured_until=Subquery(offers.values("featured_until")[:1]),
-            offer_price=Subquery(offers.values("price")[:1]),
-            offer_subaccount=Subquery(offers.values("paystack_subaccount")[:1]),
-            offer_summary=Subquery(offers.values("summary")[:1]),
-            offer_level=Subquery(offers.values("level")[:1]),
+            first_subaccount=Subquery(offers.values("paystack_subaccount")[:1]),
+            offer_title=F("listed_offer__title"),
+            offer_featured_until=F("listed_offer__featured_until"),
+            offer_price=F("listed_offer__price"),
+            offer_subaccount=F("listed_offer__paystack_subaccount"),
+            offer_summary=F("listed_offer__summary"),
+            offer_level=F("listed_offer__level"),
+            offer_active=F("listed_offer__is_active"),
+        )
+        # A centre with lessons but no course row yet: its lessons are its
+        # first course's, at its own address.
+        .filter(Q(course_offer_id__isnull=False) | Q(first_offer__isnull=True))
+        .annotate(
+            null_owner=Case(
+                When(first_offer__isnull=True, then=F("pk")),
+                When(course_offer_id=F("first_offer"), then=F("pk")),
+                default=None,
+                output_field=IntegerField(),
+            )
         )
         .annotate(
-            lesson_count=Count("videos", filter=in_first),
-            total_seconds=Sum("videos__duration_seconds", filter=in_first),
-            last_approved=Max("videos__reviewed_at", filter=in_first),
-            rating_average=Subquery(reviews.annotate(a=Avg("rating")).values("a")[:1]),
-            rating_count=Coalesce(
-                Subquery(reviews.annotate(c=Count("id")).values("c")[:1]),
-                Value(0),
-                output_field=IntegerField(),
-            ),
-            recent_plays=Coalesce(Subquery(recent_plays), Value(0), output_field=IntegerField()),
+            # A boost running now: "Sponsored", in its spots only
+            # (courses/promotion.py). "Featured" below is staff's own pick.
+            sponsored=Exists(_of_row(running())),
+            lesson_count=Coalesce(_count(lessons, "pk", Count), Value(0), **zero),
+            total_seconds=_count(lessons, "duration_seconds", Sum),
+            last_approved=_count(lessons, "reviewed_at", Max),
+            rating_average=_count(reviews, "rating", Avg),
+            rating_count=Coalesce(_count(reviews, "pk", Count), Value(0), **zero),
+            recent_plays=Coalesce(_count(plays, "plays", Sum), Value(0), **zero),
+        )
+        .annotate(
             featured=Case(
                 When(offer_featured_until__gt=now, sponsored=False, then=Value(True)),
                 default=Value(False),
@@ -105,7 +132,8 @@ def _courses():
             ),
             charges=Case(
                 When(
-                    Q(offer_price__isnull=False) & ~Q(offer_subaccount=""),
+                    Q(offer_price__isnull=False)
+                    & (~Q(offer_subaccount="") | ~Q(first_subaccount="")),
                     then=Value(True),
                 ),
                 default=Value(False),
@@ -120,7 +148,7 @@ def _courses():
                 queryset=ProviderVideo.objects.shown()
                 .in_course_order()
                 .prefetch_related("captions"),
-                to_attr="shown_videos",
+                to_attr="all_shown_videos",
             ),
             Prefetch(
                 "programmes",
@@ -130,8 +158,62 @@ def _courses():
                 to_attr="active_programmes",
             ),
         )
-        .order_by("-featured", F("last_approved").desc(nulls_last=True), "pk")
+        .order_by(
+            "-featured",
+            F("last_approved").desc(nulls_last=True),
+            "pk",
+            F("course_offer_id").asc(nulls_first=True),
+        )
     )
+
+
+def course_lessons(course):
+    """The approved lessons, in order, of the online course a row stands for."""
+    cached = getattr(course, "_course_lessons", None)
+    if cached is not None:
+        return cached
+    everything = getattr(course, "all_shown_videos", None)
+    offer_id = getattr(course, "course_offer_id", None)
+    if everything is not None and offer_id:
+        first = getattr(course, "first_offer", None)
+        cached = [
+            video
+            for video in everything
+            if video.course_id == offer_id or (video.course_id is None and offer_id == first)
+        ]
+    else:
+        from courses.models import offer_of
+
+        offer = offer_of(course)
+        videos = course.videos.shown()
+        if offer is not None:
+            videos = videos.in_offer(offer)
+        cached = list(videos.in_course_order().prefetch_related("captions"))
+    course._course_lessons = cached
+    return cached
+
+
+def find_course(area_slug, slug, course_slug=""):
+    """The row for one course page: the centre's first course at the
+    centre's address, another at /learn/<area>/<centre>/<course>. Paused
+    ones too (for those who bought them). None when there is no such page."""
+    rows = _courses(listed=False).filter(area__slug=area_slug, slug=slug)
+    if course_slug:
+        rows = rows.filter(course_slug=course_slug).exclude(course_offer_id=F("first_offer"))
+    else:
+        rows = rows.filter(Q(course_offer_id=F("first_offer")) | Q(first_offer__isnull=True))
+    return rows.first()
+
+
+def course_path(course):
+    """The address of a row's course page."""
+    base = f"/learn/{course.area.slug}/{course.slug}"
+    offer_id = getattr(course, "course_offer_id", None)
+    if offer_id and offer_id != getattr(course, "first_offer", None):
+        slug = getattr(course, "course_slug", "")
+        if slug:
+            return f"{base}/{slug}"
+    return base
 
 
 def _trade(provider):
@@ -171,6 +253,11 @@ class CourseCardSerializer(serializers.ModelSerializer):
     # The course's own name (courses.learner.course_title); "name" stays the
     # workshop's, for "by <workshop>".
     title = serializers.SerializerMethodField()
+    # Which of the centre's online courses: "id" and "slug" stay the centre's.
+    course_id = serializers.SerializerMethodField()
+    course_slug = serializers.SerializerMethodField()
+    # Its page: /learn/<area>/<centre>, or .../<course> for the centre's others.
+    path = serializers.SerializerMethodField()
 
     class Meta:
         model = Provider
@@ -194,7 +281,24 @@ class CourseCardSerializer(serializers.ModelSerializer):
             "featured",
             "sponsored",
             "free_lesson",
+            "course_id",
+            "course_slug",
+            "path",
         ]
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_course_id(self, obj):
+        offer = self._offer(obj)
+        return offer.pk if offer is not None else None
+
+    @extend_schema_field(serializers.CharField())
+    def get_course_slug(self, obj):
+        offer = self._offer(obj)
+        return offer.slug if offer is not None and not offer.is_first else ""
+
+    @extend_schema_field(serializers.CharField())
+    def get_path(self, obj):
+        return course_path(obj)
 
     def _offer(self, obj):
         from courses.access import offer_for
@@ -220,6 +324,8 @@ class CourseCardSerializer(serializers.ModelSerializer):
         offer = self._offer(obj)
         if offer is not None and offer.title.strip():
             return offer.title.strip()
+        if offer is not None and not offer.is_first:
+            return obj.name
         programmes = getattr(obj, "active_programmes", None)
         if programmes is None:
             programmes = list(obj.programmes.filter(is_active=True).order_by("pk")[:1])
@@ -249,7 +355,7 @@ class CourseCardSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.URLField(allow_null=True))
     def get_poster(self, obj):
-        first = next(iter(obj.shown_videos), None)
+        first = next(iter(course_lessons(obj)), None)
         return _poster(first, self.context.get("request")) if first else None
 
     @extend_schema_field(OpenApiTypes.OBJECT)
@@ -260,7 +366,7 @@ class CourseCardSerializer(serializers.ModelSerializer):
         is never locked (courses/access.py), so the first lesson is free either
         way. {id, seconds}, or null.
         """
-        first = next(iter(getattr(obj, "shown_videos", None) or []), None)
+        first = next(iter(course_lessons(obj)), None)
         if first is None:
             return None
         return {"id": first.pk, "seconds": first.duration_seconds}
@@ -382,9 +488,11 @@ def browse_courses(params):
         courses = courses.filter(
             Q(name__icontains=words)
             | Q(area__name__icontains=words)
+            | Q(offer_title__icontains=words)
             | Q(offer_summary__icontains=words)
             | Q(pk__in=trades.values("provider_id"))
-            | Q(pk__in=lessons.values("provider_id"))
+            | Q(course_offer_id__in=lessons.values("course_id"))
+            | Q(null_owner__in=lessons.filter(course__isnull=True).values("provider_id"))
         )
     level = params.get("level")
     if level:
@@ -402,14 +510,15 @@ def browse_courses(params):
 
 
 class CourseDetailView(APIView):
-    """One workshop's lessons, in order, at /learn/<area>/<workshop>."""
+    """One online course's lessons, in order: at /learn/<area>/<centre> for
+    the centre's first, ?course=<slug> for its others."""
 
     authentication_classes = []
     permission_classes = [AllowAny]
 
     @extend_schema(responses={200: None})
     def get(self, request, area_slug, slug):
-        course = _courses().filter(area__slug=area_slug, slug=slug).first()
+        course = find_course(area_slug, slug, request.query_params.get("course") or "")
         # No approved lessons is a 404 rather than an empty course: an empty
         # page at a public address reads as a broken one.
         if course is None:
@@ -417,13 +526,11 @@ class CourseDetailView(APIView):
         # Cached and served to everybody, so always the stranger's view:
         # locked lessons without their files. /access/ adds what this viewer
         # may watch, after the page has loaded.
-        from courses.access import gate_for
-
-        lessons = list(course.shown_videos)
-        context = {"request": request, "gates": {course.pk: gate_for(course, None, videos=lessons)}}
-        from courses.access import offer_for
+        from courses.access import gate_for, offer_for
         from courses.learner import rating_summary
 
+        lessons = course_lessons(course)
+        context = {"request": request, "gate": gate_for(course, None, videos=lessons)}
         offer = offer_for(course)
         return Response(
             {
@@ -435,8 +542,20 @@ class CourseDetailView(APIView):
                     "tools": offer.lines("tools") if offer else [],
                     "level": offer.level if offer else "",
                     "sale_ends_at": offer.sale_ends_at if offer and offer.on_sale else None,
+                    # Paused by the trainer: its buyers keep it, nobody new buys.
+                    "for_sale": bool(offer is None or offer.is_active),
                 },
                 "ratings": rating_summary(course),
+                # The centre's other online courses, for "More from <centre>".
+                "other_courses": CourseCardSerializer(
+                    [
+                        row
+                        for row in _courses().filter(pk=course.pk)
+                        if row.course_offer_id != course.course_offer_id
+                    ],
+                    many=True,
+                    context={"request": request},
+                ).data,
                 # Learning it in person: the bundle offered once the videos
                 # are done.
                 "programmes": [

@@ -43,7 +43,7 @@ export function appPath(sitePath: string): string {
   }
   const parts = url.pathname.split("/").filter(Boolean);
   const query = url.searchParams;
-  const [first, second, third] = parts;
+  const [first, second, third, fourth] = parts;
 
   if (!parts.length) return "/";
   // The policies, a certificate and the language page: the app's own copies.
@@ -77,6 +77,8 @@ export function appPath(sitePath: string): string {
   }
   if (first === "learn") {
     if (second === "mine") return "/my-courses";
+    // A centre's other online courses: /learn/<area>/<centre>/<course>.
+    if (second && third && fourth) return `/course/${second}/${third}?course=${encodeURIComponent(fourth)}`;
     if (second && third) return `/course/${second}/${third}`;
     return "/learn";
   }

@@ -22,12 +22,12 @@ from providers.models import ProviderVideo
 from providers.video_hls import HLS_PREFIX
 from trainees.access import own_trainee_account
 
-from .models import has_paid, offer_of
+from .models import has_paid, offer_of, pick
 
 
 @dataclass
 class Gate:
-    """One workshop's course, from one viewer's side."""
+    """One online course, from one viewer's side."""
 
     price: object = None
     # The price before a launch sale, when one is on; else None.
@@ -54,6 +54,11 @@ def offer_for(provider):
     return offer_of(provider)
 
 
+def course_of(video):
+    """The centre of a lesson, standing for the lesson's online course."""
+    return pick(video.provider, video.course if video.course_id else None)
+
+
 def _signed_in(request):
     user = getattr(request, "user", None) if request is not None else None
     return bool(user is not None and user.is_authenticated and user.is_active)
@@ -74,7 +79,8 @@ def _viewer_owns(provider, request):
 
 
 def gate_for(provider, request=None, *, videos=None):
-    """The gate for this workshop's course and this request's viewer.
+    """The gate for the online course this centre row stands for (offer_of:
+    the one picked, else its first) and this request's viewer.
 
     `videos` may pass the approved lessons already fetched, oldest first,
     to save a query; otherwise they are read here.
@@ -83,7 +89,7 @@ def gate_for(provider, request=None, *, videos=None):
     if offer is None or not offer.is_paid:
         return Gate(signed_in=_signed_in(request))
     if videos is None:
-        videos = list(provider.videos.shown().in_course_order())
+        videos = list(provider.videos.shown().in_offer(offer).in_course_order())
     uploads = [video for video in videos if not video.is_youtube]
     preview = uploads[0].pk if uploads else None
     return Gate(
@@ -103,7 +109,7 @@ def gate_for_file(name, request=None):
     playlist and piece of the streaming copy. A poster is a still, shown on a
     locked lesson's card so a trainee can see what they would be buying.
     """
-    shown = ProviderVideo.objects.shown().select_related("provider")
+    shown = ProviderVideo.objects.shown().select_related("provider", "course")
     if name.startswith(HLS_PREFIX):
         folder = name.rsplit("/", 1)[0]
         video = shown.filter(hls_dir=folder).first() if folder else None
@@ -111,4 +117,4 @@ def gate_for_file(name, request=None):
         video = shown.filter(public_360=name).first() or shown.filter(public_720=name).first()
     if video is None:
         return None, None
-    return video, gate_for(video.provider, request)
+    return video, gate_for(course_of(video), request)

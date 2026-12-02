@@ -46,22 +46,31 @@ const SELLS_COURSES = sellsCourses();
  * course the person owns opens in full once they sign in.
  */
 export default function CourseScreen() {
-  const { area, slug, lesson: startAt } = useLocalSearchParams<{ area: string; slug: string; lesson?: string }>();
+  // `course`: one of the centre's other online courses; none for its first.
+  const {
+    area,
+    slug,
+    course: courseSlug,
+    lesson: startAt,
+  } = useLocalSearchParams<{ area: string; slug: string; course?: string; lesson?: string }>();
   const insets = useSafeAreaInsets();
   const auth = useAuth();
   const client = useQueryClient();
   const course = useQuery({
-    queryKey: ["course", area, slug],
-    queryFn: () => api.course(area, slug),
+    queryKey: ["course", area, slug, courseSlug ?? ""],
+    queryFn: () => api.course(area, slug, courseSlug),
   });
   const access = useQuery({
-    queryKey: ["course-access", area, slug, auth.signedIn],
-    queryFn: () => api.courseAccess(area, slug),
+    queryKey: ["course-access", area, slug, courseSlug ?? "", auth.signedIn],
+    queryFn: () => api.courseAccess(area, slug, courseSlug),
   });
-  const tools = useQuery({ queryKey: ["course-tools", area, slug], queryFn: () => api.courseTools(area, slug) });
+  const tools = useQuery({
+    queryKey: ["course-tools", area, slug, courseSlug ?? ""],
+    queryFn: () => api.courseTools(area, slug, courseSlug),
+  });
   const bundles = useQuery({
-    queryKey: ["course-bundles", area, slug],
-    queryFn: () => api.courseBundles(area, slug),
+    queryKey: ["course-bundles", area, slug, courseSlug ?? ""],
+    queryFn: () => api.courseBundles(area, slug, courseSlug),
     enabled: SELLS_COURSES,
   });
   const [current, setCurrent] = useState<number | null>(startAt ? Number(startAt) : null);
@@ -97,7 +106,7 @@ export default function CourseScreen() {
     lessons[0];
 
   function refresh() {
-    void client.invalidateQueries({ queryKey: ["course-access", area, slug] });
+    void client.invalidateQueries({ queryKey: ["course-access", area, slug, courseSlug ?? ""] });
     void client.invalidateQueries({ queryKey: ["my-courses"] });
   }
 
@@ -112,7 +121,7 @@ export default function CourseScreen() {
     setBuying(true);
     try {
       await auth.ensureTrainee();
-      const started = await api.buyCourse(area, slug);
+      const started = await api.buyCourse(area, slug, undefined, courseSlug);
       await payOnPaystack(started.authorization_url);
       const result = await api.verifyCourse(started.reference);
       refresh();
@@ -209,7 +218,14 @@ export default function CourseScreen() {
         )}
       </View>
       <BackBar
-        share={data ? { message: `${data.course.name} on Fliiptech:`, url: `${SITE_URL}/learn/${area}/${slug}` } : undefined}
+        share={
+          data
+            ? {
+                message: `${data.course.title || data.course.name} on Fliiptech:`,
+                url: `${SITE_URL}${data.course.path || `/learn/${area}/${slug}`}`,
+              }
+            : undefined
+        }
       />
 
       {reported ? (
@@ -252,6 +268,8 @@ export default function CourseScreen() {
                 {active?.title ?? data.course.name}
               </Text>
               <Text variant="small" style={{ marginTop: 4 }}>
+                {/* The course's own name, when the centre teaches several. */}
+                {data.course.course_slug && data.course.title ? `${data.course.title} · ` : ""}
                 {data.course.name} · {data.course.area} · {courseLength(data.course.lessons, data.course.total_seconds)}
               </Text>
               {auth.signedIn && lessons.length ? (

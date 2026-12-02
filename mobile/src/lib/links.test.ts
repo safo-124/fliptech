@@ -11,6 +11,10 @@ describe("appPath", () => {
     expect(appPath("/marketplace/42")).toBe("/product/42");
     expect(appPath("/marketplace/seller/7")).toBe("/shop/7");
     expect(appPath("/learn/tema/tema-tailoring")).toBe("/course/tema/tema-tailoring");
+    // A centre's other online courses.
+    expect(appPath("/learn/tema/tema-tailoring/kaba-and-slit")).toBe(
+      "/course/tema/tema-tailoring?course=kaba-and-slit",
+    );
     expect(appPath("/tema/tema-welding-centre")).toBe("/workshop/tema/tema-welding-centre");
     // The review invitation opens the reviews screen.
     expect(appPath("/tema/tema-welding-centre#reviews")).toBe("/reviews/tema/tema-welding-centre");

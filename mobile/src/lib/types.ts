@@ -9,7 +9,15 @@ export type Trade = { name: string; slug: string; colour: string };
 
 export type CourseCard = {
   id: number;
+  /** The centre's name; `title` is the course's own. */
   name: string;
+  title?: string;
+  /** Which of the centre's online courses ("id" and "slug" are the centre's). */
+  course_id?: number | null;
+  /** Empty for the centre's first course; else /course/<area>/<centre>?course=<this>. */
+  course_slug?: string;
+  /** Its page on the website, /learn/... */
+  path?: string;
   slug: string;
   area: string;
   area_slug: string;
@@ -152,6 +160,8 @@ export type WorkshopDetail = ProviderCard & {
     languages: string[];
   } | null;
   videos: { id: number }[];
+  /** Every online course of the centre on show. */
+  online_courses?: CourseCard[];
   programmes: Programme[];
   site_visit: { visited_on: string; outcome: "passed" | "passed_with_notes" | "failed" } | null;
   government_status: { registration_status: string; label: string };

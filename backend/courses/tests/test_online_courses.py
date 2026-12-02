@@ -1,6 +1,6 @@
 """Several online courses per centre (Stage 2a): existing rows are moved to
-the centre's first course, trainers add and fill more, and learners keep
-seeing only the first until the learner side opens the others."""
+the centre's first course, and trainers add and fill more. The learner side
+is in test_online_courses_learners.py."""
 
 import importlib
 
@@ -78,8 +78,8 @@ def test_add_an_online_course_and_fill_it_in_the_studio(trainer_client, course):
     assert [row["id"] for row in in_second["lessons"]] == [lessons[2].pk]
     assert lessons[2].pk not in [row["id"] for row in in_first["lessons"]]
 
-    # Learners still see only the first course's lessons, for now.
-    assert set(ProviderVideo.objects.shown().values_list("pk", flat=True)) == {
+    # The centre's own page keeps showing its first course's lessons.
+    assert set(ProviderVideo.objects.shown().in_first_course().values_list("pk", flat=True)) == {
         lessons[0].pk,
         lessons[1].pk,
     }

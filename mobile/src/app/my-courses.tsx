@@ -61,6 +61,7 @@ function MyCourseCard({ row }: { row: MyCourse }) {
           params: {
             area: row.course.area_slug,
             slug: row.course.slug,
+            ...(row.course.course_slug ? { course: row.course.course_slug } : {}),
             ...(row.resume ? { lesson: String(row.resume.id) } : {}),
           },
         })
@@ -75,7 +76,7 @@ function MyCourseCard({ row }: { row: MyCourse }) {
       </View>
       <View style={{ flex: 1, gap: 4 }}>
         <Text variant="heading" numberOfLines={2}>
-          {row.course.name}
+          {row.course.title || row.course.name}
         </Text>
         <Text variant="small" numberOfLines={1}>
           {finished ? "Finished" : row.resume ? `Next: ${row.resume.title}` : `${row.total} lessons`}

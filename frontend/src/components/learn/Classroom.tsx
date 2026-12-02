@@ -29,6 +29,7 @@ import {
   saveProgress,
   verifyPurchase,
 } from "@/lib/course-api";
+import { courseHref } from "@/lib/course-href";
 import { formatCedis } from "@/lib/format";
 import { openSignIn } from "@/lib/sign-in";
 import { advance, readLocal, writeLocal, type ProgressMap } from "@/lib/learn-local";
@@ -77,20 +78,24 @@ export function Classroom({ data }: { data: CourseDetail }) {
     progressRef.current = progress;
   }, [progress]);
   const signedIn = access?.signed_in ?? false;
-  const signInHref = `/trainee/sign-in?next=${encodeURIComponent(`/learn/${course.area_slug}/${course.slug}`)}`;
+  // One of the centre's other online courses: its own slug (none for the first).
+  const courseSlug = course.course_slug || null;
+  // Progress kept on this browser: the centre's id for its first course, as before.
+  const localKey = courseSlug ? `${course.id}-${courseSlug}` : course.id;
+  const signInHref = `/trainee/sign-in?next=${encodeURIComponent(courseHref(course))}`;
 
   const refresh = useCallback(async () => {
     try {
-      const loaded = await getCourseAccess(course.area_slug, course.slug);
+      const loaded = await getCourseAccess(course.area_slug, course.slug, courseSlug);
       setAccess(loaded);
-      setProgress(loaded.signed_in ? loaded.progress : readLocal(course.id));
+      setProgress(loaded.signed_in ? loaded.progress : readLocal(localKey));
       if (loaded.certificate) celebrated.current = true;
       return loaded;
     } catch {
-      setProgress(readLocal(course.id));
+      setProgress(readLocal(localKey));
       return null;
     }
-  }, [course.area_slug, course.slug, course.id]);
+  }, [course.area_slug, course.slug, courseSlug, localKey]);
 
   // ---------------------------------------------------- on arrival
   useEffect(() => {
@@ -128,7 +133,7 @@ export function Classroom({ data }: { data: CourseDetail }) {
         return;
       }
       // Carry on: the first lesson not finished, after any started.
-      const rows = loaded?.signed_in ? loaded.progress : readLocal(course.id);
+      const rows = loaded?.signed_in ? loaded.progress : readLocal(localKey);
       const started = lessons.some((lesson) => rows[String(lesson.id)]);
       if (started) {
         const next = lessons.findIndex((lesson) => !rows[String(lesson.id)]?.completed);
@@ -139,7 +144,7 @@ export function Classroom({ data }: { data: CourseDetail }) {
     return () => {
       active = false;
     };
-  }, [paid, refresh, lessons, course.id, t]);
+  }, [paid, refresh, lessons, localKey, t]);
 
   const playable: ProviderVideo[] = useMemo(
     () =>
@@ -193,7 +198,7 @@ export function Classroom({ data }: { data: CourseDetail }) {
       progressRef.current = updated;
       setProgress(updated);
       const finishedAll = lessons.every((item) => updated[String(item.id)]?.completed);
-      if (!signedIn) writeLocal(course.id, updated);
+      if (!signedIn) writeLocal(localKey, updated);
       if (signedIn) {
         saveProgress(lesson.id, position, played)
           .then((reply) => {
@@ -216,7 +221,7 @@ export function Classroom({ data }: { data: CourseDetail }) {
         setDone({ certificate: null, needsName: false });
       }
     },
-    [signedIn, lessons, course.id, refresh],
+    [signedIn, lessons, localKey, refresh],
   );
 
   // ---------------------------------------------------- buying
@@ -224,7 +229,7 @@ export function Classroom({ data }: { data: CourseDetail }) {
     setBusy("buying");
     setProblem(null);
     try {
-      const { authorization_url } = await buyCourse(course.area_slug, course.slug, code);
+      const { authorization_url } = await buyCourse(course.area_slug, course.slug, code, courseSlug);
       window.location.assign(authorization_url);
     } catch (reason) {
       setProblem(reason instanceof Error ? reason.message : t("buyUnavailable"));
@@ -482,6 +487,7 @@ export function Classroom({ data }: { data: CourseDetail }) {
               key={access?.my_review?.id ?? "none"}
               area={course.area_slug}
               slug={course.slug}
+              course={courseSlug}
               initial={ratings}
               mine={access?.my_review ?? null}
               canReview={access?.can_review ?? false}
@@ -498,6 +504,7 @@ export function Classroom({ data }: { data: CourseDetail }) {
           courseName={course.title || course.name}
           area={course.area_slug}
           slug={course.slug}
+          course={courseSlug}
           signedIn={signedIn}
           signInHref={signInHref}
           certificate={done.certificate}
@@ -711,7 +718,7 @@ function BuyPanel({
     setChecking(true);
     setCodeProblem(null);
     try {
-      const reply = await checkCourseCode(course.area_slug, course.slug, code);
+      const reply = await checkCourseCode(course.area_slug, course.slug, code, course.course_slug || null);
       setApplied({ code: reply.code, price: reply.price, percent: reply.percent_off });
     } catch (error) {
       setCodeProblem(error instanceof TrainerApiError ? error.message : t("tryAgain"));

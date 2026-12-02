@@ -15,6 +15,7 @@ import { Section, Shelf } from "@/components/Section";
 import { EmptyState, ErrorState, Skeleton } from "@/components/States";
 import { Text } from "@/components/Text";
 import { api } from "@/lib/api";
+import { courseRoute } from "@/lib/course-route";
 import { sponsoredFirst } from "@/lib/sponsored";
 import type { UpcomingIntake } from "@/lib/types";
 import { colors, fonts, radius, space } from "@/theme/tokens";
@@ -141,7 +142,7 @@ export default function HomeScreen() {
               <CourseCard
                 key={course.id}
                 course={course}
-                onPress={() => router.push(`/course/${course.area_slug}/${course.slug}`)}
+                onPress={() => router.push(courseRoute(course) as Href)}
               />
             ))}
           </Shelf>

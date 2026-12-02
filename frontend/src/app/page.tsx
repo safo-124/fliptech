@@ -325,7 +325,7 @@ export default async function Home({
             head={<SectionHead title={t("coursesTitle")} body={t("coursesBody")} linkHref="/learn" linkLabel={t("coursesAll")} />}
           >
             {featuredCourses.map((course) => (
-              <li key={course.id}>
+              <li key={course.course_id ?? course.id}>
                 <CourseTile course={course} />
               </li>
             ))}

@@ -54,6 +54,9 @@ from .models import (
     LessonQuestion,
     first_offer_or_create,
     offer_of,
+    offer_rows,
+    pick,
+    primary_offer,
 )
 
 logger = logging.getLogger(__name__)
@@ -91,6 +94,19 @@ class TrainerView(APIView):
                 raise NotFound(_("No such course."))
             return offer
         return first_offer_or_create(provider)
+
+    def picked(self, request):
+        """(centre, the online course named by ?course=<id>, else its first,
+        or None when it has none yet), without making one."""
+        provider = self.provider(request)
+        if request.query_params.get("course"):
+            return provider, self.offer(request)
+        return provider, primary_offer(provider)
+
+
+def rows_of(offer):
+    """A filter for one online course's rows; everything when there is none."""
+    return offer_rows(offer) if offer is not None else Q()
 
 
 def lessons_of(offer):
@@ -180,12 +196,11 @@ def details_payload(offer):
         "on_sale": offer.on_sale,
         "featured_until": offer.featured_until if offer.is_featured else None,
         # Where learners find it, once it has an approved lesson and is live.
-        # Only the centre's first course has a page learners see, for now.
         "course_path": (
-            f"/learn/{offer.provider.area.slug}/{offer.provider.slug}"
+            offer.path
             if offer.provider.status == offer.provider.Status.PUBLISHED
-            and offer.pk == first_offer_or_create(offer.provider).pk
-            and offer.provider.videos.shown().exists()
+            and offer.is_active
+            and offer.provider.videos.shown().in_offer(offer).exists()
             else None
         ),
     }
@@ -445,12 +460,13 @@ def code_payload(code):
 class StudioCodesView(TrainerView):
     @extend_schema(responses={200: None})
     def get(self, request):
-        codes = self.provider(request).course_codes.all()
+        provider, offer = self.picked(request)
+        codes = provider.course_codes.filter(rows_of(offer))
         return Response({"codes": [code_payload(code) for code in codes]})
 
     @extend_schema(request=None, responses={201: None})
     def post(self, request):
-        provider = self.provider(request)
+        provider, offer = self.picked(request)
         word = re.sub(r"[^A-Z0-9]", "", str(request.data.get("code") or "").upper())[:20]
         if len(word) < 3:
             return _bad("code", _("Use 3 to 20 letters and numbers, like LAUNCH20."))
@@ -471,10 +487,12 @@ class StudioCodesView(TrainerView):
         expires_at = parse_day_or_time(expires)
         if expires and expires_at is None:
             return _bad("expires_at", _("Choose the last day the code works."))
+        # Unique across the centre: a code names one of its courses.
         if provider.course_codes.filter(code__iexact=word).exists():
             return _bad("code", _("You already have that code."))
         code = CoursePromoCode.objects.create(
             provider=provider,
+            course=offer,
             code=word,
             percent_off=percent,
             max_uses=max_uses,
@@ -511,13 +529,15 @@ class StudioCodeView(TrainerView):
 class StudioStatsView(TrainerView):
     @extend_schema(responses={200: None})
     def get(self, request):
-        provider = self.provider(request)
+        provider, offer = self.picked(request)
+        mine = rows_of(offer)
         today = timezone.localdate()
         since = today - timedelta(days=29)
-        lessons = list(provider.videos.shown().in_course_order())
+        lessons = provider.videos.shown()
+        lessons = list((lessons.in_offer(offer) if offer else lessons).in_course_order())
         plays = {
             row["video_id"]: row
-            for row in LessonPlayDay.objects.filter(provider=provider)
+            for row in LessonPlayDay.objects.filter(mine, provider=provider)
             .values("video_id")
             .annotate(
                 total=Sum("plays"),
@@ -526,7 +546,7 @@ class StudioStatsView(TrainerView):
         }
         progress = {
             row["video_id"]: row
-            for row in LessonProgress.objects.filter(provider=provider)
+            for row in LessonProgress.objects.filter(mine, provider=provider)
             .values("video_id")
             .annotate(
                 started=Count("id"),
@@ -534,12 +554,14 @@ class StudioStatsView(TrainerView):
             )
         }
         daily = dict(
-            LessonPlayDay.objects.filter(provider=provider, day__gte=since)
+            LessonPlayDay.objects.filter(mine, provider=provider, day__gte=since)
             .values("day")
             .annotate(total=Sum("plays"))
             .values_list("day", "total")
         )
-        paid = CoursePurchase.objects.filter(provider=provider, status=CoursePurchase.Status.PAID)
+        paid = CoursePurchase.objects.filter(
+            mine, provider=provider, status=CoursePurchase.Status.PAID
+        )
         sales = paid.aggregate(count=Count("id"), pesewas=Sum("amount_pesewas"))
         recent_sales = paid.filter(paid_at__date__gte=since).aggregate(
             count=Count("id"), pesewas=Sum("amount_pesewas")
@@ -549,20 +571,20 @@ class StudioStatsView(TrainerView):
                 "totals": {
                     "plays": sum(row["total"] or 0 for row in plays.values()),
                     "plays_30": sum(row["recent"] or 0 for row in plays.values()),
-                    "learners": LessonProgress.objects.filter(provider=provider)
+                    "learners": LessonProgress.objects.filter(mine, provider=provider)
                     .values("trainee")
                     .distinct()
                     .count(),
-                    "certificates": provider.certificates.filter(is_revoked=False).count(),
+                    "certificates": provider.certificates.filter(mine, is_revoked=False).count(),
                     "sales": sales["count"] or 0,
                     "earned": f"{(sales['pesewas'] or 0) / 100:.2f}",
                     "sales_30": recent_sales["count"] or 0,
                     "earned_30": f"{(recent_sales['pesewas'] or 0) / 100:.2f}",
                     "unanswered": provider.lesson_questions.filter(
-                        answered_at__isnull=True, is_hidden=False
+                        mine, answered_at__isnull=True, is_hidden=False
                     ).count(),
                 },
-                "ratings": rating_summary(provider),
+                "ratings": rating_summary(pick(provider, offer)),
                 "daily": [
                     {
                         "day": (since + timedelta(days=offset)).isoformat(),
@@ -657,11 +679,12 @@ class StudioAnswerView(TrainerView):
 class StudioReviewsView(TrainerView):
     @extend_schema(responses={200: None})
     def get(self, request):
-        provider = self.provider(request)
-        reviews = provider.course_reviews.filter(is_hidden=False).select_related("trainee")[:100]
+        provider, offer = self.picked(request)
+        reviews = provider.course_reviews.filter(rows_of(offer), is_hidden=False)
+        reviews = reviews.select_related("trainee")[:100]
         return Response(
             {
-                "summary": rating_summary(provider),
+                "summary": rating_summary(pick(provider, offer)),
                 "reviews": [review_payload(review) for review in reviews],
             }
         )
@@ -703,9 +726,10 @@ class StudioBoostView(TrainerView):
     def get(self, request):
         from .promotion import boost_problem, boost_results
 
-        provider = self.provider(request)
+        provider, offer = self.picked(request)
         now = timezone.now()
         boosts = CourseBoost.objects.filter(
+            rows_of(offer),
             provider=provider,
             status=CourseBoost.Status.PAID,
             starts_at__isnull=False,
@@ -720,7 +744,7 @@ class StudioBoostView(TrainerView):
                 "sponsored_until": max(
                     (boost.ends_at for boost in boosts if boost.ends_at > now), default=None
                 ),
-                "problem": boost_problem(provider),
+                "problem": boost_problem(pick(provider, offer)),
                 "boosts": [
                     {
                         "days": boost.days,
@@ -737,7 +761,7 @@ class StudioBoostView(TrainerView):
 
     @extend_schema(request=None, responses={201: None})
     def post(self, request):
-        provider = self.provider(request)
+        provider, offer = self.picked(request)
         try:
             days = int(request.data.get("days"))
         except (TypeError, ValueError):
@@ -748,7 +772,7 @@ class StudioBoostView(TrainerView):
         # Lessons enough, a summary, nothing reported (courses/promotion.py).
         from .promotion import boost_problem
 
-        problem = boost_problem(provider)
+        problem = boost_problem(pick(provider, offer))
         if problem:
             return Response({"detail": problem}, status=status.HTTP_409_CONFLICT)
         if is_ratelimited(request, group="course-boost", key="user", rate="10/h", increment=True):
@@ -762,11 +786,14 @@ class StudioBoostView(TrainerView):
         boost = CourseBoost.objects.create(
             reference=f"fk-{secrets.token_hex(10)}",
             provider=provider,
+            course=offer,
             days=days,
             amount_pesewas=int(Decimal(option["price"]) * 100),
             added_by=request.user,
         )
         callback = f"{settings.PUBLIC_SITE_URL.rstrip('/')}/trainer/course?boost={boost.reference}"
+        if offer is not None and not offer.is_first:
+            callback += f"&course={offer.pk}"
         try:
             url = paystack.initialize(
                 email=payer_email(getattr(account, "email", None), account.phone),
@@ -823,11 +850,14 @@ def confirm_boost(reference, data):
             # "Featured" (CourseOffer.featured_until) is staff's alone now.
             # The offer's row is locked so two payments landing together for
             # one workshop queue up rather than overlap.
-            (first_offer_or_create(boost.provider), False)
+            boost.course = boost.course or first_offer_or_create(boost.provider)
             now = timezone.now()
             latest = (
                 CourseBoost.objects.filter(
-                    provider=boost.provider, status=CourseBoost.Status.PAID, ends_at__gt=now
+                    offer_rows(boost.course),
+                    provider=boost.provider,
+                    status=CourseBoost.Status.PAID,
+                    ends_at__gt=now,
                 )
                 .order_by("-ends_at")
                 .values_list("ends_at", flat=True)

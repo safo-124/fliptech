@@ -1103,12 +1103,16 @@ class CourseToolsView(APIView):
     def get(self, request, area_slug, slug):
         from courses.models import CourseOffer
 
-        offer = (
+        offers = (
             CourseOffer.objects.select_related("provider")
             .filter(provider__area__slug=area_slug, provider__slug=slug)
             .order_by("created_at", "pk")
-            .first()
         )
+        # ?course=<slug>: one of the centre's other online courses.
+        wanted = request.query_params.get("course") or ""
+        offer = offers.first()
+        if wanted and offer is not None:
+            offer = offers.exclude(pk=offer.pk).filter(slug=wanted).first()
         if offer is None:
             return Response({"chosen": False, "tools": [], "products": []})
         tools = [line.strip(" -•\t") for line in offer.tools.splitlines() if line.strip(" -•\t")]

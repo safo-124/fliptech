@@ -408,16 +408,18 @@ export async function searchAllProducts() {
 
 /** Shop plan shops for the home page. */
 /** "Tools you need" for a course, as marketplace products. */
-export function getCourseTools(area: string, slug: string) {
+export function getCourseTools(area: string, slug: string, course?: string) {
   return fetchJson<{chosen: boolean; tools: string[]; products: ProductCard[]}>(
-    `/api/courses/${area}/${slug}/tools/`,
+    `/api/courses/${area}/${slug}/tools/${courseQuery(course)}`,
     {tags: [MARKETPLACE_TAG]},
   );
 }
 
 /** Bundles a course is sold in (its workshop's shop's). */
-export function getCourseBundles(area: string, slug: string) {
-  return fetchJson<{results: Bundle[]}>(`/api/courses/${area}/${slug}/bundles/`, {tags: [MARKETPLACE_TAG]});
+export function getCourseBundles(area: string, slug: string, course?: string) {
+  return fetchJson<{results: Bundle[]}>(`/api/courses/${area}/${slug}/bundles/${courseQuery(course)}`, {
+    tags: [MARKETPLACE_TAG],
+  });
 }
 
 export function getShopBundles(sellerId: number) {
@@ -491,8 +493,13 @@ export function getSponsoredCourses() {
   return fetchJson<{results: CourseCard[]}>("/api/courses/sponsored/", {revalidate: 60, tags: [LEARN_TAG]});
 }
 
-export function getCourse(area: string, slug: string) {
-  return fetchJson<CourseDetail>(`/api/courses/${area}/${slug}/`, {tags: [LEARN_TAG]});
+/** "?course=<slug>" for one of a centre's other online courses; "" for its first. */
+export function courseQuery(course?: string | null) {
+  return course ? `?course=${encodeURIComponent(course)}` : "";
+}
+
+export function getCourse(area: string, slug: string, course?: string) {
+  return fetchJson<CourseDetail>(`/api/courses/${area}/${slug}/${courseQuery(course)}`, {tags: [LEARN_TAG]});
 }
 
 /** A course certificate, checked by its code. */

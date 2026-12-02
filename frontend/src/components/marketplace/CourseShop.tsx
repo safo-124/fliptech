@@ -14,10 +14,19 @@ import type { Bundle } from "@/lib/types";
  * workshop, then "Tools you need" as products to buy. Either is left out
  * when there is nothing, and neither can fail the course page.
  */
-export async function CourseShop({ area, slug }: { area: string; slug: string }) {
+export async function CourseShop({
+  area,
+  slug,
+  course,
+}: {
+  area: string;
+  slug: string;
+  /** One of the centre's other online courses (its slug); none for the first. */
+  course?: string;
+}) {
   const [tools, bundles, t] = await Promise.all([
-    getCourseTools(area, slug).catch(() => null),
-    getCourseBundles(area, slug).catch(() => null),
+    getCourseTools(area, slug, course).catch(() => null),
+    getCourseBundles(area, slug, course).catch(() => null),
     getTranslations("Marketplace"),
   ]);
   const offered = (bundles?.results ?? []).filter((bundle) => bundle.buy_online);

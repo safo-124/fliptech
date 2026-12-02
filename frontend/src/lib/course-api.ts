@@ -22,22 +22,27 @@ import type {
   TrainerCourse,
 } from "./types";
 
-export function getCourseAccess(area: string, slug: string) {
-  return trainerFetch<CourseAccess>(`/api/courses/${area}/${slug}/access/`);
+/** "?course=<slug>" for one of a centre's other online courses. */
+function ofCourse(course?: string | null) {
+  return course ? `?course=${encodeURIComponent(course)}` : "";
+}
+
+export function getCourseAccess(area: string, slug: string, course?: string | null) {
+  return trainerFetch<CourseAccess>(`/api/courses/${area}/${slug}/access/${ofCourse(course)}`);
 }
 
 /** Starts a Paystack payment; send the browser to the URL it returns. */
-export function buyCourse(area: string, slug: string, code?: string) {
+export function buyCourse(area: string, slug: string, code?: string, course?: string | null) {
   return trainerFetch<{authorization_url: string; reference: string}>(
-    `/api/courses/${area}/${slug}/buy/`,
+    `/api/courses/${area}/${slug}/buy/${ofCourse(course)}`,
     {method: "POST", body: JSON.stringify(code ? {code} : {})},
   );
 }
 
 /** What a promo code makes the course cost. */
-export function checkCourseCode(area: string, slug: string, code: string) {
+export function checkCourseCode(area: string, slug: string, code: string, course?: string | null) {
   return trainerFetch<{code: string; percent_off: number; price: string; was: string}>(
-    `/api/courses/${area}/${slug}/code/`,
+    `/api/courses/${area}/${slug}/code/${ofCourse(course)}`,
     {method: "POST", body: JSON.stringify({code})},
   );
 }
@@ -49,13 +54,15 @@ export function verifyPurchase(reference: string) {
   );
 }
 
-export function getTrainerCourse() {
-  return trainerFetch<TrainerCourse>("/api/trainer/course/");
+/** The price of one of the centre's online courses (`course`: its id; none
+ *  for the first) and the centre's payout account. */
+export function getTrainerCourse(course?: string | null) {
+  return trainerFetch<TrainerCourse>(`/api/trainer/course/${studioQuery(course)}`);
 }
 
 /** An empty price makes the course free. */
-export function setCoursePrice(price: string) {
-  return trainerFetch<TrainerCourse>("/api/trainer/course/", {
+export function setCoursePrice(price: string, course?: string | null) {
+  return trainerFetch<TrainerCourse>(`/api/trainer/course/${studioQuery(course)}`, {
     method: "PATCH",
     body: JSON.stringify({price}),
   });
@@ -101,22 +108,28 @@ export function getMyCourses() {
   return trainerFetch<{results: MyCourse[]; signed_in: boolean}>("/api/learn/mine/");
 }
 
-export function requestCertificate(area: string, slug: string, name?: string) {
-  return trainerFetch<Certificate>(`/api/courses/${area}/${slug}/certificate/`, {
+export function requestCertificate(area: string, slug: string, name?: string, course?: string | null) {
+  return trainerFetch<Certificate>(`/api/courses/${area}/${slug}/certificate/${ofCourse(course)}`, {
     method: "POST",
     body: JSON.stringify(name ? {name} : {}),
   });
 }
 
-export function getCourseReviews(area: string, slug: string) {
+export function getCourseReviews(area: string, slug: string, course?: string | null) {
   return trainerFetch<{summary: RatingSummary; results: CourseReview[]}>(
-    `/api/courses/${area}/${slug}/reviews/`,
+    `/api/courses/${area}/${slug}/reviews/${ofCourse(course)}`,
   );
 }
 
-export function sendCourseReview(area: string, slug: string, rating: number, body: string) {
+export function sendCourseReview(
+  area: string,
+  slug: string,
+  rating: number,
+  body: string,
+  course?: string | null,
+) {
   return trainerFetch<{review: CourseReview; summary: RatingSummary}>(
-    `/api/courses/${area}/${slug}/reviews/`,
+    `/api/courses/${area}/${slug}/reviews/${ofCourse(course)}`,
     {method: "POST", body: JSON.stringify({rating, body})},
   );
 }
@@ -164,6 +177,10 @@ export function setStudioCourse(id: string | null) {
 
 function inCourse(path: string) {
   return studioCourse ? `${path}?course=${studioCourse}` : path;
+}
+
+function studioQuery(course?: string | null) {
+  return course && /^\d+$/.test(course) ? `?course=${course}` : "";
 }
 
 export function getStudioDetails() {
@@ -219,7 +236,7 @@ export function deleteCaptions(id: number, language: string) {
 }
 
 export function getStudioCodes() {
-  return trainerFetch<{codes: StudioCode[]}>("/api/trainer/course/codes/");
+  return trainerFetch<{codes: StudioCode[]}>(inCourse("/api/trainer/course/codes/"));
 }
 
 export function createStudioCode(code: {
@@ -228,7 +245,7 @@ export function createStudioCode(code: {
   max_uses?: number | null;
   expires_at?: string | null;
 }) {
-  return trainerFetch<StudioCode>("/api/trainer/course/codes/", {
+  return trainerFetch<StudioCode>(inCourse("/api/trainer/course/codes/"), {
     method: "POST",
     body: JSON.stringify(code),
   });
@@ -246,7 +263,7 @@ export function deleteStudioCode(id: number) {
 }
 
 export function getStudioStats() {
-  return trainerFetch<StudioStats>("/api/trainer/course/stats/");
+  return trainerFetch<StudioStats>(inCourse("/api/trainer/course/stats/"));
 }
 
 export function getStudioQuestions() {
@@ -262,7 +279,7 @@ export function answerQuestion(id: number, answer: string) {
 
 export function getStudioReviews() {
   return trainerFetch<{summary: RatingSummary; reviews: CourseReview[]}>(
-    "/api/trainer/course/reviews/",
+    inCourse("/api/trainer/course/reviews/"),
   );
 }
 
@@ -296,11 +313,11 @@ export function getStudioBoost() {
     /** Why the course can't be sponsored yet, in the trainer's words. */
     problem: string | null;
     boosts: StudioBoostResult[];
-  }>("/api/trainer/course/boost/");
+  }>(inCourse("/api/trainer/course/boost/"));
 }
 
 export function buyStudioBoost(days: number) {
-  return trainerFetch<{authorization_url: string; reference: string}>("/api/trainer/course/boost/", {
+  return trainerFetch<{authorization_url: string; reference: string}>(inCourse("/api/trainer/course/boost/"), {
     method: "POST",
     body: JSON.stringify({days}),
   });

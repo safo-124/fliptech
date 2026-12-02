@@ -36,8 +36,37 @@ def primary_offer(provider):
 
 
 def offer_of(provider):
-    """The centre's first online course, or None."""
+    """The online course a centre row stands for: the one picked for it (a
+    learner page of one of the centre's courses, see `pick`), else the
+    centre's first, or None."""
+    if provider is None:
+        return None
+    picked = getattr(provider, "picked_offer", None)
+    if picked is not None:
+        return picked
+    offer_id = getattr(provider, "course_offer_id", None)
+    if offer_id:
+        picked = CourseOffer.objects.filter(pk=offer_id).first()
+        if picked is not None:
+            provider.picked_offer = picked
+            return picked
     return primary_offer(provider)
+
+
+def pick(provider, offer):
+    """The centre, standing for one of its online courses (None: its first)."""
+    if offer is not None:
+        provider.picked_offer = offer
+    return provider
+
+
+def offer_rows(offer, prefix=""):
+    """A filter for rows of this online course: its own, and for the
+    centre's first also rows saved before courses were named."""
+    rows = models.Q(**{f"{prefix}course": offer})
+    if offer.is_first:
+        rows |= models.Q(**{f"{prefix}course__isnull": True})
+    return rows
 
 
 def first_offer_or_create(provider):
@@ -182,8 +211,31 @@ class CourseOffer(TimeStampedModel):
         return self.title or str(self.provider)
 
     @property
+    def is_first(self):
+        """The centre's first online course, at the centre's own address."""
+        if not hasattr(self, "_is_first"):
+            self._is_first = self.pk == primary_offer_id(self.provider_id)
+        return self._is_first
+
+    @property
+    def subaccount(self):
+        """Where its earnings go: the centre has one payout account, saved
+        on its first course and used by all its courses."""
+        if self.paystack_subaccount or self.is_first:
+            return self.paystack_subaccount
+        first = primary_offer(self.provider)
+        return first.paystack_subaccount if first is not None else ""
+
+    @property
     def payout_ready(self):
-        return bool(self.paystack_subaccount)
+        return bool(self.subaccount)
+
+    @property
+    def path(self):
+        """Its page: the centre's address for the first, then its own."""
+        provider = self.provider
+        base = f"/learn/{provider.area.slug}/{provider.slug}"
+        return base if self.is_first or not self.slug else f"{base}/{self.slug}"
 
     @property
     def is_paid(self):
@@ -261,9 +313,14 @@ class CoursePurchase(CourseLinked, TimeStampedModel):
 
 
 def has_paid(trainee, provider):
-    return CoursePurchase.objects.filter(
+    """Bought the course this centre row stands for (offer_of)."""
+    offer = offer_of(provider)
+    purchases = CoursePurchase.objects.filter(
         trainee=trainee, provider=provider, status=CoursePurchase.Status.PAID
-    ).exists()
+    )
+    if offer is not None:
+        purchases = purchases.filter(offer_rows(offer))
+    return purchases.exists()
 
 
 # --------------------------------------------------------------------------
@@ -422,7 +479,7 @@ class Certificate(CourseLinked, TimeStampedModel):
         ordering = ["-created_at"]
         constraints = [
             models.UniqueConstraint(
-                fields=["trainee", "provider"], name="one_certificate_per_course"
+                fields=["trainee", "course"], name="one_certificate_per_online_course"
             )
         ]
 
@@ -452,7 +509,9 @@ class CourseReview(CourseLinked, TimeStampedModel):
     class Meta:
         ordering = ["-created_at"]
         constraints = [
-            models.UniqueConstraint(fields=["provider", "trainee"], name="one_review_per_course")
+            models.UniqueConstraint(
+                fields=["course", "trainee"], name="one_review_per_online_course"
+            )
         ]
 
     def __str__(self):
