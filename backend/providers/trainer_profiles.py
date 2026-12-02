@@ -160,11 +160,20 @@ def current_intake_start_date(provider):
     """
     if provider is None:
         return None
-    programmes = list(provider.programmes.all())
-    if len(programmes) != 1:
+    programme = first_course(provider)
+    if programme is None:
         return None
-    intakes = list(programmes[0].intakes.all())
+    intakes = list(programme.intakes.all())
     return intakes[0].start_date if len(intakes) == 1 else None
+
+
+def first_course(provider):
+    """The course the sign-up wizard edits: the centre's first, oldest one.
+
+    A centre may have many (providers/trainer_courses.py, "Your courses");
+    the wizard only ever asked about one, so it keeps editing that one and
+    leaves the others alone."""
+    return provider.programmes.order_by("created_at", "pk").first()
 
 
 def _same(before, after):
@@ -324,14 +333,16 @@ def save_owned_profile(*, account, actor, validated_data):
         # to remove one.
         return get_owned_profile(account)
 
-    programmes = list(Programme.objects.select_for_update().filter(provider=provider)[:2])
-    if len(programmes) > 1:
-        raise TrainerProfileConflict(
-            _("This profile has multiple programmes and needs staff help before it can be edited.")
-        )
+    # The first course: the wizard's. Others are the trainer's to manage in
+    # "Your courses" and are left as they are.
+    programme = (
+        Programme.objects.select_for_update()
+        .filter(provider=provider)
+        .order_by("created_at", "pk")
+        .first()
+    )
 
-    if programmes:
-        programme = programmes[0]
+    if programme is not None:
         for field, value in programme_data.items():
             setattr(programme, field, value)
         programme.is_active = True
@@ -344,9 +355,9 @@ def save_owned_profile(*, account, actor, validated_data):
 
     intakes = list(Intake.objects.select_for_update().filter(programme=programme)[:2])
     if len(intakes) > 1:
-        raise TrainerProfileConflict(
-            _("This programme has multiple intakes and needs staff help before it can be edited.")
-        )
+        # Several start dates: they are set in "Your courses", which the
+        # wizard's single date would overwrite. Leave them as they are.
+        return get_owned_profile(account)
 
     if intake_data is None:
         if intakes:
@@ -484,10 +495,11 @@ def serialize_profile(provider, account=None):
     if provider is None:
         return None
 
-    programmes = list(provider.programmes.all())
-    if len(programmes) != 1:
+    programmes = sorted(provider.programmes.all(), key=lambda p: (p.created_at, p.pk))
+    if not programmes:
         programme_payload = None
     else:
+        # The wizard's course: the first. All of them are in "Your courses".
         programme = programmes[0]
         intakes = list(programme.intakes.all())
         intake = intakes[0] if len(intakes) == 1 else None
@@ -592,6 +604,8 @@ def serialize_profile(provider, account=None):
         ],
         "identity": _identity_payload(provider, account),
         "programme": programme_payload,
+        # How many courses the centre has, paused ones included.
+        "course_count": len(programmes),
     }
 
 

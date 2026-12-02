@@ -121,7 +121,7 @@ from marketplace.views import (
     StartSellingView,
     TrainerShopsView,
 )
-from providers import centre_reviews
+from providers import centre_reviews, trainer_courses
 from providers.complaint_views import ComplaintCreateView
 from providers.dashboard import ProviderDashboardView, ProviderEnquiryListView
 from providers.learning import CourseDetailView, CourseListView, CourseSponsoredView
@@ -319,6 +319,17 @@ urlpatterns = [
         "providers/<int:pk>/reviews/",
         centre_reviews.CentreReviewsView.as_view(),
         name="centre-reviews",
+    ),
+    path("trainer/courses/", trainer_courses.TrainerCoursesView.as_view(), name="trainer-courses"),
+    path(
+        "trainer/courses/<int:pk>/",
+        trainer_courses.TrainerCourseView.as_view(),
+        name="trainer-course-detail",
+    ),
+    path(
+        "trainer/courses/<int:pk>/copy/",
+        trainer_courses.TrainerCourseCopyView.as_view(),
+        name="trainer-course-copy",
     ),
     path(
         "trainer/reviews/",
