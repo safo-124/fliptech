@@ -56,7 +56,8 @@ import { ClientMessages } from "@/i18n/ClientMessages";
 import { PROFILE_CLIENT_NAMESPACES } from "@/i18n/namespaces";
 import { BRAND } from "@/lib/brand";
 import { directionsUrl, hasPin } from "@/lib/directions";
-import { formatDate, formatDuration, formatFee, notPast, videoCost, withArea } from "@/lib/format";
+import { courseHref } from "@/lib/course-href";
+import { formatCedis, formatDate, formatDuration, formatFee, notPast, videoCost, withArea } from "@/lib/format";
 import { isTeachingLanguage } from "@/lib/teaching-languages";
 import type { ProviderDetail } from "@/lib/types";
 
@@ -552,7 +553,9 @@ function Videos({ provider }: { provider: ProviderDetail }) {
   const t = useTranslations("ProviderProfile");
   // ?? because a response cached before videos existed has no such field.
   const videos = provider.videos ?? [];
-  if (videos.length === 0) return null;
+  // The centre's online courses; listed here once it teaches more than one.
+  const courses = provider.online_courses ?? [];
+  if (videos.length === 0 && courses.length === 0) return null;
 
   return (
     <section aria-labelledby="videos-heading" className="lg:order-1">
@@ -563,6 +566,7 @@ function Videos({ provider }: { provider: ProviderDetail }) {
         {t("videosCaption", { brand: BRAND })}
       </p>
 
+      {videos.length ? (
       <ul className="mt-4 grid gap-5 sm:grid-cols-2">
         {videos.map((video) => {
           const cost = videoCost(video);
@@ -603,14 +607,41 @@ function Videos({ provider }: { provider: ProviderDetail }) {
           );
         })}
       </ul>
+      ) : null}
       {/* The same lessons, one after another, with nothing else on the page. */}
-      <Link
-        href={`/learn/${provider.area_slug}/${provider.slug}`}
-        className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-brand-strong)] hover:underline"
-      >
-        {t("videosAsCourse")}
-        <ArrowRight aria-hidden="true" className="size-4" />
-      </Link>
+      {videos.length ? (
+        <Link
+          href={`/learn/${provider.area_slug}/${provider.slug}`}
+          className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-brand-strong)] hover:underline"
+        >
+          {t("videosAsCourse")}
+          <ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
+      ) : null}
+      {courses.length > 1 || (courses.length === 1 && videos.length === 0) ? (
+        <div className="mt-6">
+          <h3 className="text-lg font-bold tracking-tight">{t("onlineCoursesTitle")}</h3>
+          <ul className="mt-2 divide-y divide-[var(--color-border)] overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card)]">
+            {courses.map((course) => (
+              <li key={course.course_id ?? course.id}>
+                <Link
+                  href={courseHref(course)}
+                  className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-[var(--color-muted)]/60"
+                >
+                  <span className="min-w-0 font-semibold">{course.title || course.name}</span>
+                  <span className="flex shrink-0 items-center gap-2 text-xs text-[var(--color-muted-foreground)]">
+                    {t("onlineCourseLessons", { count: course.lessons })}
+                    <span className="font-bold text-[var(--color-foreground)]">
+                      {course.price ? formatCedis(course.price) : t("onlineCourseFree")}
+                    </span>
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }

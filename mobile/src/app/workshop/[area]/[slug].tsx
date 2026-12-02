@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import {
   BadgeCheck,
   CalendarDays,
@@ -26,6 +26,7 @@ import { ErrorState, Skeleton } from "@/components/States";
 import { Text } from "@/components/Text";
 import { api } from "@/lib/api";
 import { SITE_URL } from "@/lib/config";
+import { courseRoute } from "@/lib/course-route";
 import { openDirections } from "@/lib/directions";
 import { cedis, shortDate } from "@/lib/format";
 import { photoUrl } from "@/lib/media";
@@ -173,7 +174,29 @@ export default function WorkshopScreen() {
           ) : null}
         </Section>
 
-        {w.videos.length ? (
+        {/* Several online courses: each to its own course screen. */}
+        {(w.online_courses ?? []).length > 1 ? (
+          <Section title="Online courses">
+            {(w.online_courses ?? []).map((course) => (
+              <Pressable
+                key={course.course_id ?? course.id}
+                onPress={() => router.push(courseRoute(course) as Href)}
+                style={({ pressed }) => [styles.onlineCourse, pressed ? { opacity: 0.85 } : null]}
+                accessibilityRole="link"
+              >
+                <PlayCircle size={24} color={colors.brand} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="heading" numberOfLines={2}>
+                    {course.title || course.name}
+                  </Text>
+                  <Text variant="small">
+                    {course.lessons} {course.lessons === 1 ? "lesson" : "lessons"}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </Section>
+        ) : w.videos.length ? (
           <Pressable
             onPress={() => router.push(`/course/${area}/${slug}`)}
             style={styles.lessons}
@@ -512,6 +535,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandDeep,
   },
   lessonsTitle: { fontFamily: fonts.bold, fontSize: 16, color: "#ffffff" },
+  onlineCourse: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    padding: space.md,
+    marginBottom: space.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
   lessonsBody: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(255,255,255,0.75)" },
   master: { flexDirection: "row", alignItems: "center", gap: space.md },
   portrait: {

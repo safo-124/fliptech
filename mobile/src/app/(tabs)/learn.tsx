@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -11,6 +11,7 @@ import { Screen } from "@/components/Screen";
 import { EmptyState, ErrorState, Skeleton } from "@/components/States";
 import { Text } from "@/components/Text";
 import { api } from "@/lib/api";
+import { courseRoute } from "@/lib/course-route";
 import { space } from "@/theme/tokens";
 
 /**
@@ -65,7 +66,7 @@ export default function LearnScreen() {
                 key={course.id}
                 course={course}
                 fill
-                onPress={() => router.push(`/course/${course.area_slug}/${course.slug}`)}
+                onPress={() => router.push(courseRoute(course) as Href)}
               />
             ))}
           </>

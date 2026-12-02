@@ -38,8 +38,9 @@ def _offer(bundle):
     if not bundle.includes_course or not bundle.seller.provider_id:
         return None
     from courses.access import offer_for
+    from courses.models import pick
 
-    return offer_for(bundle.seller.provider)
+    return offer_for(pick(bundle.seller.provider, bundle.course))
 
 
 def _pesewas(value):
@@ -163,9 +164,10 @@ def bundle_payload(bundle, request):
             {
                 "name": provider.name,
                 "price": f"{offer.current_price:.2f}" if offer.current_price else None,
-                "path": f"/learn/{provider.area.slug}/{provider.slug}",
+                "path": offer.path,
                 "area_slug": provider.area.slug,
                 "slug": provider.slug,
+                "course_slug": "" if offer.is_first else offer.slug,
             }
             if offer
             else None
@@ -195,6 +197,7 @@ def grant_course(order):
         reference=f"{order.reference}-course"[:40],
         defaults={
             "provider": order.seller.provider,
+            "course": bundle.course,
             "trainee": trainee,
             "amount_pesewas": order.course_pesewas,
             "status": CoursePurchase.Status.PAID,
@@ -233,10 +236,26 @@ class CourseBundlesView(APIView):
         bundles = _live(
             Bundle.objects.filter(
                 seller__provider__area__slug=area_slug, seller__provider__slug=slug
-            )
+            ).select_related("course")
         )
+        # On each course's own page, the bundles with that course (and any
+        # without a course). ?course=<slug> for the centre's other courses.
+        wanted = request.query_params.get("course") or ""
+
+        def for_this_page(bundle):
+            offer = _offer(bundle)
+            if offer is None:
+                return True
+            return ("" if offer.is_first else offer.slug) == wanted
+
         return Response(
-            {"results": [bundle_payload(b, request) for b in bundles if b.seller.may_sell]}
+            {
+                "results": [
+                    bundle_payload(b, request)
+                    for b in bundles
+                    if b.seller.may_sell and for_this_page(b)
+                ]
+            }
         )
 
 

@@ -13,7 +13,7 @@ export const FINISHED_SHARE = 0.9;
 
 export type ProgressMap = Record<string, LessonProgressRow>;
 
-export function readLocal(courseId: number): ProgressMap {
+export function readLocal(courseId: number | string): ProgressMap {
   try {
     const raw = window.localStorage.getItem(`${KEY}${courseId}`);
     const parsed: unknown = raw ? JSON.parse(raw) : {};
@@ -23,7 +23,7 @@ export function readLocal(courseId: number): ProgressMap {
   }
 }
 
-export function writeLocal(courseId: number, progress: ProgressMap) {
+export function writeLocal(courseId: number | string, progress: ProgressMap) {
   try {
     window.localStorage.setItem(`${KEY}${courseId}`, JSON.stringify(progress));
   } catch {

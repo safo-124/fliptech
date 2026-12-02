@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import * as Location from "expo-location";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import {
   ArrowLeft,
   BellRing,
@@ -22,6 +22,7 @@ import { CourseCard, ProductCard, WorkshopRow } from "@/components/Cards";
 import { Shelf } from "@/components/Section";
 import { Text } from "@/components/Text";
 import { ApiError, api } from "@/lib/api";
+import { courseRoute } from "@/lib/course-route";
 import type { ProviderCard, SiteSearch } from "@/lib/types";
 import { colors, fonts, radius, shadow, space } from "@/theme/tokens";
 
@@ -243,7 +244,7 @@ function Results({ data, onWords }: { data: SiteSearch; onWords: (words: string)
                 <CourseCard
                   key={course.id}
                   course={course}
-                  onPress={() => router.push(`/course/${course.area_slug}/${course.slug}`)}
+                  onPress={() => router.push(courseRoute(course) as Href)}
                 />
               ))}
             </Shelf>

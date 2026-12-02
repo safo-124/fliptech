@@ -917,6 +917,9 @@
     "videoQuality": "Picture quality",
     "videoInCourse": "In the paid course",
     "videosAsCourse": "Watch them as a course",
+    "onlineCoursesTitle": "Online courses",
+    "onlineCourseLessons": "{count, plural, one {# lesson} other {# lessons}}",
+    "onlineCourseFree": "Free",
     "videoWatch": "Watch in the course"
   },
   "SaveProviderButton": {
@@ -2818,6 +2821,8 @@
     "aboutBody": "These lessons come from a real workshop in {area}. See its courses, fees and next intake, and ask about joining.",
     "aboutAction": "See fees and intakes",
     "moreTitle": "More courses",
+    "moreFromCentre": "More online courses from {name}",
+    "notForSale": "This course is paused by its trainer. If you bought it, it is still yours to watch.",
     "seeWorkshop": "See the workshop",
     "free": "Free",
     "priceLine": "{price} · first lesson free",

@@ -80,6 +80,7 @@ export function CourseComplete({
   courseName,
   area,
   slug,
+  course = null,
   signedIn,
   signInHref,
   certificate: initial,
@@ -94,6 +95,8 @@ export function CourseComplete({
   courseName: string;
   area: string;
   slug: string;
+  /** One of the centre's other online courses (its slug); null for the first. */
+  course?: string | null;
   signedIn: boolean;
   signInHref: string;
   certificate: Certificate | null;
@@ -130,7 +133,7 @@ export function CourseComplete({
     setBusy(true);
     setProblem(null);
     try {
-      setClaimed(await requestCertificate(area, slug, name.trim()));
+      setClaimed(await requestCertificate(area, slug, name.trim(), course));
     } catch (error) {
       setProblem(
         error instanceof TrainerApiError ? error.message : t("tryAgain"),

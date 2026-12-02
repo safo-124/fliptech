@@ -1,8 +1,9 @@
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { Clock3, GraduationCap, MapPin, Play, Sparkles, Star } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { courseRoute } from "@/lib/course-route";
 import { cedis, courseLength } from "@/lib/format";
 import { photoUrl } from "@/lib/media";
 import { sellsCourses } from "@/lib/store-rules";
@@ -41,7 +42,7 @@ export function CourseCard({
       onPress={onPress}
       style={({ pressed }) => [styles.card, fill ? null : { width: 260 }, pressed ? styles.pressed : null]}
       accessibilityRole="button"
-      accessibilityLabel={price ? `${course.name}, ${price}` : course.name}
+      accessibilityLabel={price ? `${course.title || course.name}, ${price}` : course.title || course.name}
     >
       <View style={styles.media}>
         <Image source={photoUrl(course.poster)} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
@@ -65,9 +66,10 @@ export function CourseCard({
       <View style={styles.body}>
         {course.trade ? <Text variant="eyebrow">{course.trade.name.toUpperCase()}</Text> : null}
         <Text variant="heading" numberOfLines={2}>
-          {course.name}
+          {course.title || course.name}
         </Text>
         <Text variant="small" numberOfLines={1}>
+          {course.title && course.title !== course.name ? `${course.name} · ` : ""}
           {course.area}
           {course.level ? ` · ${LEVELS[course.level] ?? course.level}` : ""}
         </Text>
@@ -89,7 +91,7 @@ export function CourseCard({
             too, where a paid course shows no price. */}
         {free ? (
           <Pressable
-            onPress={() => router.push(`/course/${course.area_slug}/${course.slug}?lesson=${free.id}`)}
+            onPress={() => router.push(courseRoute(course, free.id) as Href)}
             style={({ pressed }) => [styles.freeLesson, pressed ? styles.pressed : null]}
             accessibilityRole="button"
             accessibilityLabel={`Watch the free first lesson of ${course.name}`}

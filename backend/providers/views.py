@@ -204,7 +204,10 @@ class ProviderBySlugView(RetrieveAPIView):
         # them, and every list request would pay for the extra query.
         shown_videos = Prefetch(
             "videos",
-            queryset=ProviderVideo.objects.shown().in_course_order().prefetch_related("captions"),
+            queryset=ProviderVideo.objects.shown()
+            .in_first_course()
+            .in_course_order()
+            .prefetch_related("captions"),
             to_attr="shown_videos",
         )
         # The one-of-a-kind photos the profile places itself: the way in, for

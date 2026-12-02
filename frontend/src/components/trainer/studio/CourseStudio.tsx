@@ -485,6 +485,8 @@ function CoursePageEditor() {
 
 function Selling() {
   const t = useTranslations("CourseStudio");
+  // Which online course: the studio's address, ?course=<id>.
+  const onlineCourse = useSearchParams().get("course");
   // A launch price and promo codes only mean something once the course is
   // actually sold: a price and a payout account (backend CourseOffer.is_paid).
   const [sellingOn, setSellingOn] = useState<boolean | null>(null);
@@ -499,7 +501,7 @@ function Selling() {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="space-y-6">
-        <TrainerCourseSales onSaved={check} />
+        <TrainerCourseSales onSaved={check} onlineCourse={onlineCourse} />
         {sellingOn ? <LaunchPrice /> : null}
       </div>
       <div className="space-y-6">

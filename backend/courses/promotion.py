@@ -27,7 +27,7 @@ course, and sales, while the boost ran.
 
 from decimal import Decimal
 
-from django.db.models import Count, Exists, Min, OuterRef, Sum
+from django.db.models import Count, Exists, Min, OuterRef, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -45,11 +45,6 @@ def running(now=None):
     return CourseBoost.objects.filter(
         status=CourseBoost.Status.PAID, starts_at__lte=now, ends_at__gt=now
     )
-
-
-def is_sponsored():
-    """For annotating workshops: True while one of its boosts is running."""
-    return Exists(running().filter(provider=OuterRef("pk")))
 
 
 def _open_report():
@@ -86,16 +81,17 @@ def boost_problem(provider):
 
     from .access import offer_for
 
+    offer = offer_for(provider)
     if provider.status != provider.Status.PUBLISHED:
         return _(
             "Your workshop is not live yet, so the course is not listed. Sponsor it once it is."
         )
-    count = provider.videos.shown().count()
+    videos = provider.videos.shown()
+    count = (videos.in_offer(offer) if offer is not None else videos).count()
     if count < MIN_LESSONS:
         return _(
             "Sponsor a course once it has at least %(least)d lessons on show. Yours has %(count)d."
         ) % {"least": MIN_LESSONS, "count": count}
-    offer = offer_for(provider)
     if offer is None or not offer.summary.strip():
         return _(
             "Write a short summary first, under Course details. It is what people read before they press play."
@@ -121,15 +117,16 @@ def boost_results(boost):
         return {"plays": 0, "started": 0, "sales": 0, "sold": "0.00"}
     end = min(boost.ends_at or now, now)
     first, last = timezone.localdate(boost.starts_at), timezone.localdate(end)
+    mine = Q(course_id=boost.course_id) if boost.course_id else Q()
     plays = (
         LessonPlayDay.objects.filter(
-            provider_id=boost.provider_id, day__gte=first, day__lte=max(first, last)
+            mine, provider_id=boost.provider_id, day__gte=first, day__lte=max(first, last)
         ).aggregate(total=Sum("plays"))["total"]
         or 0
     )
     # Started: their first lesson of this course was during the boost.
     started = (
-        LessonProgress.objects.filter(provider_id=boost.provider_id)
+        LessonProgress.objects.filter(mine, provider_id=boost.provider_id)
         .order_by()
         .values("trainee")
         .annotate(first=Min("created_at"))
@@ -137,6 +134,7 @@ def boost_results(boost):
         .count()
     )
     sales = CoursePurchase.objects.filter(
+        mine,
         provider_id=boost.provider_id,
         status=CoursePurchase.Status.PAID,
         paid_at__gte=boost.starts_at,

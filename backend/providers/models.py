@@ -672,10 +672,19 @@ class ProviderVideoQuerySet(models.QuerySet):
         return self.filter(status=ProviderVideo.Status.APPROVED)
 
     def shown(self):
-        """What learners see: approved lessons of the centre's first online
-        course, the one its course page is. A centre's other online courses
-        (courses.CourseOffer, several per centre) are made and filled in the
-        studio and reach learners in a later step."""
+        """What learners may see: approved lessons, of any of the centre's
+        online courses. A listing of one course narrows it (in_offer)."""
+        return self.approved()
+
+    def in_offer(self, offer):
+        """One online course's lessons (courses.CourseOffer)."""
+        from courses.models import offer_rows
+
+        return self.filter(offer_rows(offer))
+
+    def in_first_course(self):
+        """The lessons of each centre's first online course: the course its
+        own profile page shows."""
         from courses.models import CourseOffer
 
         first = (
@@ -683,7 +692,7 @@ class ProviderVideoQuerySet(models.QuerySet):
             .order_by("created_at", "pk")
             .values("pk")[:1]
         )
-        return self.approved().filter(
+        return self.filter(
             models.Q(course__isnull=True) | models.Q(course_id=models.Subquery(first))
         )
 

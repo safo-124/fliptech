@@ -224,7 +224,7 @@ export default async function LearnPage({
           </h2>
           <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {spotlight.map((course) => (
-              <li key={course.id}>
+              <li key={course.course_id ?? course.id}>
                 <CourseTile course={course} />
               </li>
             ))}
@@ -277,7 +277,7 @@ export default async function LearnPage({
             ) : null}
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {rest.map((course) => (
-                <li key={course.id}>
+                <li key={course.course_id ?? course.id}>
                   <CourseTile course={course} />
                 </li>
               ))}

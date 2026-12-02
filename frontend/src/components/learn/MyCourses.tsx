@@ -11,6 +11,7 @@ import type { MyCourse } from "@/lib/types";
 
 import { clock } from "./LessonPlayer";
 import { ProgressRing } from "./ProgressRing";
+import {courseHref} from "@/lib/course-href";
 
 type Filter = "going" | "done";
 
@@ -109,7 +110,7 @@ export function MyCourses() {
             ) : (
               <ul className="mt-6 grid gap-4 md:grid-cols-2">
                 {shown.map((row) => (
-                  <li key={row.course.id} className="animate-[rise-in_0.35s_ease-out]">
+                  <li key={row.course.course_id ?? row.course.id} className="animate-[rise-in_0.35s_ease-out]">
                     <CourseRow row={row} />
                   </li>
                 ))}
@@ -124,7 +125,7 @@ export function MyCourses() {
 
 function CourseRow({ row }: { row: MyCourse }) {
   const t = useTranslations("MyLearning");
-  const base = `/learn/${row.course.area_slug}/${row.course.slug}`;
+  const base = courseHref(row.course);
   const share = row.total ? (row.done / row.total) * 100 : 0;
   return (
     <article className="flex h-full gap-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-4 shadow-[var(--shadow-card)]">

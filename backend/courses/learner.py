@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, Count, F, Max
+from django.db.models import Avg, Count, F, Max, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -37,11 +37,16 @@ from rest_framework.views import APIView
 
 from appsupport.notify import notify
 from core.sms import send_sms
-from providers.learning import CourseCardSerializer, _courses
+from providers.learning import (
+    CourseCardSerializer,
+    _courses,
+    course_lessons,
+    find_course,
+)
 from providers.models import ProviderVideo
 from trainees.access import own_trainee_account
 
-from .access import gate_for
+from .access import course_of, gate_for
 from .models import (
     Certificate,
     CourseReview,
@@ -49,6 +54,9 @@ from .models import (
     LessonPlayDay,
     LessonProgress,
     LessonQuestion,
+    offer_of,
+    offer_rows,
+    primary_offer_id,
 )
 
 logger = logging.getLogger(__name__)
@@ -67,7 +75,7 @@ SLACK_SECONDS = 30
 def _lesson_or_404(video_id):
     video = (
         ProviderVideo.objects.shown()
-        .select_related("provider", "provider__area")
+        .select_related("provider", "provider__area", "course")
         .filter(pk=video_id)
         .first()
     )
@@ -76,11 +84,23 @@ def _lesson_or_404(video_id):
     return video
 
 
-def _course_or_404(area_slug, slug):
-    course = _courses().filter(area__slug=area_slug, slug=slug).first()
+def _course_or_404(area_slug, slug, request=None):
+    """The course page's row: ?course=<slug> for a centre's other courses."""
+    wanted = request.query_params.get("course", "") if request is not None else ""
+    course = find_course(area_slug, slug, wanted)
     if course is None:
         raise NotFound(_("No such course."))
     return course
+
+
+def _mine(course):
+    """A filter for rows of the online course this centre row stands for."""
+    offer = offer_of(course)
+    return offer_rows(offer) if offer is not None else Q()
+
+
+def _certificate(trainee, course):
+    return Certificate.objects.filter(_mine(course), trainee=trainee, provider=course).first()
 
 
 def _sign_in_needed():
@@ -193,6 +213,8 @@ def course_title(course):
     try:
         if offer is not None and offer.title.strip():
             return offer.title.strip()
+        if offer is not None and not offer.is_first:
+            return course.name
     except Exception:  # noqa: BLE001 - no offer row
         pass
     programme = course.programmes.filter(is_active=True).order_by("pk").first()
@@ -204,7 +226,7 @@ def course_title(course):
 def course_progress(trainee, course, lessons=None):
     """{lesson id: {...}} for one trainee and one course's current lessons."""
     if lessons is None:
-        lessons = list(course.videos.shown().in_course_order())
+        lessons = course_lessons(course)
     ids = [lesson.pk for lesson in lessons]
     rows = LessonProgress.objects.filter(trainee=trainee, video_id__in=ids)
     return {
@@ -244,10 +266,10 @@ def _new_code():
 def issue_certificate(trainee, course, *, name=None):
     """The trainee's certificate for this course: the one they have, or a new
     one when every current lesson is finished. None when not yet earned."""
-    existing = Certificate.objects.filter(trainee=trainee, provider=course).first()
+    existing = _certificate(trainee, course)
     if existing is not None:
         return existing
-    lessons = list(course.videos.shown().in_course_order())
+    lessons = course_lessons(course)
     if not lessons:
         return None
     done = LessonProgress.objects.filter(
@@ -264,8 +286,12 @@ def issue_certificate(trainee, course, *, name=None):
         return None
     from providers.learning import _trade
 
+    offer = offer_of(course)
     if not hasattr(course, "active_programmes"):
-        course = _courses().filter(pk=course.pk).first() or course
+        rows = _courses(listed=False).filter(pk=course.pk)
+        if offer is not None:
+            rows = rows.filter(course_offer_id=offer.pk)
+        course = rows.first() or course
     trade = _trade(course) if hasattr(course, "active_programmes") else None
     for _attempt in range(5):
         try:
@@ -274,6 +300,7 @@ def issue_certificate(trainee, course, *, name=None):
                     code=_new_code(),
                     trainee=trainee,
                     provider=course,
+                    course=offer,
                     trainee_name=holder[:120],
                     course_name=course_title(course)[:200],
                     area_name=course.area.name if course.area_id else "",
@@ -282,7 +309,7 @@ def issue_certificate(trainee, course, *, name=None):
                     total_seconds=sum(lesson.duration_seconds or 0 for lesson in lessons),
                 )
         except IntegrityError:
-            existing = Certificate.objects.filter(trainee=trainee, provider=course).first()
+            existing = _certificate(trainee, course)
             if existing is not None:
                 return existing
     return None
@@ -302,7 +329,8 @@ class LessonProgressView(APIView):
         if trainee is None:
             return _sign_in_needed()
         video = _lesson_or_404(video_id)
-        if not gate_for(video.provider, request).may_watch(video):
+        course = course_of(video)
+        if not gate_for(course, request).may_watch(video):
             raise NotFound(_("No such lesson."))
         try:
             position = max(0, int(float(request.data.get("position") or 0)))
@@ -314,7 +342,9 @@ class LessonProgressView(APIView):
         now = timezone.now()
         with transaction.atomic():
             row, _created = LessonProgress.objects.select_for_update().get_or_create(
-                trainee=trainee, video=video, defaults={"provider": video.provider}
+                trainee=trainee,
+                video=video,
+                defaults={"provider": video.provider, "course_id": video.course_id},
             )
             row.position = position
             row.furthest = max(row.furthest, position)
@@ -324,12 +354,11 @@ class LessonProgressView(APIView):
                 row.completed_at = now
             row.save()
 
-        course = video.provider
-        lessons = list(course.videos.shown().in_course_order())
+        lessons = course_lessons(course)
         done = LessonProgress.objects.filter(
             trainee=trainee, video__in=lessons, completed_at__isnull=False
         ).count()
-        certificate = Certificate.objects.filter(trainee=trainee, provider=course).first()
+        certificate = _certificate(trainee, course)
         own_course = watcher_runs_the_course(trainee, course)
         length = video.duration_seconds or 0
         return Response(
@@ -368,7 +397,7 @@ class CourseCertificateView(APIView):
         trainee = own_trainee_account(request)
         if trainee is None:
             return _sign_in_needed()
-        course = _course_or_404(area_slug, slug)
+        course = _course_or_404(area_slug, slug, request)
         if watcher_runs_the_course(trainee, course):
             return Response(
                 {
@@ -380,10 +409,10 @@ class CourseCertificateView(APIView):
                 },
                 status=status.HTTP_403_FORBIDDEN,
             )
-        existing = Certificate.objects.filter(trainee=trainee, provider=course).first()
+        existing = _certificate(trainee, course)
         if existing is not None:
             return Response(certificate_payload(existing, request), status=status.HTTP_200_OK)
-        lessons = list(course.videos.shown())
+        lessons = course_lessons(course)
         done = LessonProgress.objects.filter(
             trainee=trainee, video__in=lessons, completed_at__isnull=False
         ).count()
@@ -417,7 +446,7 @@ class CertificateCheckView(APIView):
     @extend_schema(responses={200: None})
     def get(self, request, code):
         certificate = (
-            Certificate.objects.select_related("provider", "provider__area")
+            Certificate.objects.select_related("provider", "provider__area", "course")
             .filter(code=str(code).upper())
             .first()
         )
@@ -425,7 +454,9 @@ class CertificateCheckView(APIView):
             raise NotFound(_("No certificate has that code."))
         payload = certificate_payload(certificate, request)
         payload["course_path"] = (
-            f"/learn/{certificate.provider.area.slug}/{certificate.provider.slug}"
+            certificate.course.path
+            if certificate.course_id
+            else f"/learn/{certificate.provider.area.slug}/{certificate.provider.slug}"
         )
         return Response(payload)
 
@@ -443,23 +474,49 @@ class MyCoursesView(APIView):
             # Not an error: /learn asks for everybody, to offer "continue
             # learning" to those who have something to continue.
             return Response({"results": [], "signed_in": False})
-        touched = dict(
+        # Per online course; a row saved before courses were named is one
+        # of its centre's first (or, with no course row yet, the centre's).
+        firsts = {}
+
+        def course_key(row):
+            if row["course_id"]:
+                return row["course_id"]
+            provider_id = row["provider_id"]
+            if provider_id not in firsts:
+                firsts[provider_id] = primary_offer_id(provider_id) or ("centre", provider_id)
+            return firsts[provider_id]
+
+        touched = {}
+        for row in (
             LessonProgress.objects.filter(trainee=trainee)
-            .values("provider_id")
+            .values("provider_id", "course_id")
             .annotate(last=Max("updated_at"))
-            .values_list("provider_id", "last")
+        ):
+            key = course_key(row)
+            if touched.get(key) is None or row["last"] > touched[key]:
+                touched[key] = row["last"]
+        bought = {
+            course_key(row)
+            for row in trainee.course_purchases.filter(status="paid").values(
+                "provider_id", "course_id"
+            )
+        }
+        keys = set(touched) | bought
+        offer_ids = [key for key in keys if not isinstance(key, tuple)]
+        centre_ids = [key[1] for key in keys if isinstance(key, tuple)]
+        courses = list(
+            _courses(listed=False).filter(
+                Q(course_offer_id__in=offer_ids) | Q(first_offer__isnull=True, pk__in=centre_ids)
+            )
         )
-        bought = set(
-            trainee.course_purchases.filter(status="paid").values_list("provider_id", flat=True)
-        )
-        ids = set(touched) | bought
-        courses = list(_courses().filter(pk__in=ids))
         certificates = {
-            c.provider_id: c for c in Certificate.objects.filter(trainee=trainee, provider__in=ids)
+            course_key({"course_id": c.course_id, "provider_id": c.provider_id}): c
+            for c in Certificate.objects.filter(trainee=trainee)
         }
         results = []
         for course in courses:
-            lessons = course.shown_videos
+            key = course.course_offer_id or ("centre", course.pk)
+            lessons = course_lessons(course)
             progress = course_progress(trainee, course, lessons)
             done = sum(1 for row in progress.values() if row["completed"])
             # Where to carry on: the latest lesson not yet finished, else
@@ -485,8 +542,8 @@ class MyCoursesView(APIView):
                     "course": CourseCardSerializer(course, context={"request": request}).data,
                     "done": done,
                     "total": len(lessons),
-                    "bought": course.pk in bought,
-                    "last_watched": touched.get(course.pk),
+                    "bought": key in bought,
+                    "last_watched": touched.get(key),
                     "resume": (
                         {
                             "id": resume_lesson.pk,
@@ -497,7 +554,7 @@ class MyCoursesView(APIView):
                         if resume_lesson
                         else None
                     ),
-                    "certificate": certificate_payload(certificates.get(course.pk), request),
+                    "certificate": certificate_payload(certificates.get(key), request),
                 }
             )
         epoch = datetime(2000, 1, 1, tzinfo=UTC)
@@ -522,7 +579,8 @@ def review_payload(review):
 
 
 def rating_summary(provider):
-    shown = provider.course_reviews.filter(is_hidden=False)
+    """Stars for the online course this centre row stands for."""
+    shown = provider.course_reviews.filter(_mine(provider), is_hidden=False)
     summary = shown.aggregate(average=Avg("rating"), count=Count("id"))
     spread = dict(shown.values("rating").annotate(n=Count("id")).values_list("rating", "n"))
     return {
@@ -544,7 +602,7 @@ def may_review(trainee, course, request):
     if gate.price and not gate.owned:
         return False
     return LessonProgress.objects.filter(
-        trainee=trainee, provider=course, completed_at__isnull=False
+        _mine(course), trainee=trainee, provider=course, completed_at__isnull=False
     ).exists()
 
 
@@ -555,8 +613,9 @@ class CourseReviewsView(APIView):
 
     @extend_schema(responses={200: None})
     def get(self, request, area_slug, slug):
-        course = _course_or_404(area_slug, slug)
-        reviews = course.course_reviews.filter(is_hidden=False).select_related("trainee")[:50]
+        course = _course_or_404(area_slug, slug, request)
+        reviews = course.course_reviews.filter(_mine(course), is_hidden=False)
+        reviews = reviews.select_related("trainee")[:50]
         return Response(
             {
                 "summary": rating_summary(course),
@@ -569,7 +628,7 @@ class CourseReviewsView(APIView):
         trainee = own_trainee_account(request)
         if trainee is None:
             return _sign_in_needed()
-        course = _course_or_404(area_slug, slug)
+        course = _course_or_404(area_slug, slug, request)
         if watcher_runs_the_course(trainee, course):
             return Response(
                 {
@@ -593,9 +652,12 @@ class CourseReviewsView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         body = str(request.data.get("body") or "").strip()[:1000]
-        review, created = CourseReview.objects.update_or_create(
-            provider=course, trainee=trainee, defaults={"rating": rating, "body": body}
-        )
+        review = course.course_reviews.filter(_mine(course), trainee=trainee).first()
+        created = review is None
+        if created:
+            review = CourseReview(provider=course, course=offer_of(course), trainee=trainee)
+        review.rating, review.body = rating, body
+        review.save()
         return Response(
             {"review": review_payload(review), "summary": rating_summary(course)},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
@@ -669,7 +731,8 @@ class LessonQuestionsView(APIView):
         if trainee is None:
             return _sign_in_needed()
         video = _lesson_or_404(video_id)
-        if watcher_runs_the_course(trainee, video.provider):
+        course = course_of(video)
+        if watcher_runs_the_course(trainee, course):
             return Response(
                 {
                     "detail": _(
@@ -680,7 +743,7 @@ class LessonQuestionsView(APIView):
                 },
                 status=status.HTTP_403_FORBIDDEN,
             )
-        if not gate_for(video.provider, request).may_watch(video):
+        if not gate_for(course, request).may_watch(video):
             return Response(
                 {"detail": _("Buy the course to ask about this lesson.")},
                 status=status.HTTP_403_FORBIDDEN,
@@ -704,6 +767,7 @@ class LessonQuestionsView(APIView):
         question = LessonQuestion.objects.create(
             video=video,
             provider=video.provider,
+            course_id=video.course_id,
             trainee=trainee,
             body=body,
             at_seconds=at if at is not None and at >= 0 else None,
@@ -726,7 +790,12 @@ class LessonPlayView(APIView):
     def post(self, request, video_id):
         if is_ratelimited(request, group="lesson-play", key="ip", rate="120/h", increment=True):
             return Response(status=status.HTTP_204_NO_CONTENT)
-        video = ProviderVideo.objects.shown().filter(pk=video_id).only("pk", "provider_id").first()
+        video = (
+            ProviderVideo.objects.shown()
+            .filter(pk=video_id)
+            .only("pk", "provider_id", "course_id")
+            .first()
+        )
         if video is not None:
             today = timezone.localdate()
             updated = LessonPlayDay.objects.filter(video=video, day=today).update(
@@ -736,7 +805,11 @@ class LessonPlayView(APIView):
                 try:
                     with transaction.atomic():
                         LessonPlayDay.objects.create(
-                            video=video, provider_id=video.provider_id, day=today, plays=1
+                            video=video,
+                            provider_id=video.provider_id,
+                            course_id=video.course_id,
+                            day=today,
+                            plays=1,
                         )
                 except IntegrityError:
                     LessonPlayDay.objects.filter(video=video, day=today).update(
@@ -754,7 +827,7 @@ class LessonCaptionsView(APIView):
     @extend_schema(responses={200: None})
     def get(self, request, video_id, language):
         video = _lesson_or_404(video_id)
-        if not gate_for(video.provider, request).may_watch(video):
+        if not gate_for(course_of(video), request).may_watch(video):
             return HttpResponse(status=403)
         caption = LessonCaption.objects.filter(video=video, language=language).first()
         if caption is None:
@@ -776,7 +849,7 @@ def learner_state(trainee, course, lessons, request):
             "own_course": False,
             "full_name": "",
         }
-    review = course.course_reviews.filter(trainee=trainee).first()
+    review = course.course_reviews.filter(_mine(course), trainee=trainee).first()
     return {
         # Previewing their own course: no certificate (watcher_runs_the_course).
         "own_course": watcher_runs_the_course(trainee, course),
@@ -786,9 +859,7 @@ def learner_state(trainee, course, lessons, request):
             key: {k: v for k, v in row.items() if k != "updated_at"}
             for key, row in course_progress(trainee, course, lessons).items()
         },
-        "certificate": certificate_payload(
-            Certificate.objects.filter(trainee=trainee, provider=course).first(), request
-        ),
+        "certificate": certificate_payload(_certificate(trainee, course), request),
         "my_review": review_payload(review) if review else None,
         "can_review": may_review(trainee, course, request),
     }

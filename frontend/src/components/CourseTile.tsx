@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { formatCedis, hoursOf, shortLength } from "@/lib/format";
 import type { CourseCard } from "@/lib/types";
+import {courseHref} from "@/lib/course-href";
 
 /**
  * One course in a list: a still, the workshop, how long it all is, what it
@@ -20,7 +21,7 @@ import type { CourseCard } from "@/lib/types";
 export function CourseTile({ course }: { course: CourseCard }) {
   const t = useTranslations("Learn");
   const hours = (course.total_seconds ?? 0) / 3600;
-  const href = `/learn/${course.area_slug}/${course.slug}`;
+  const href = courseHref(course);
   const free = course.sponsored ? course.free_lesson : null;
   return (
     <div
@@ -90,7 +91,13 @@ export function CourseTile({ course }: { course: CourseCard }) {
               </span>
             ) : null}
           </div>
-          <h2 className="font-bold leading-snug tracking-[-0.015em] group-hover:text-[var(--color-brand)]">{course.name}</h2>
+          <h2 className="font-bold leading-snug tracking-[-0.015em] group-hover:text-[var(--color-brand)]">
+            {course.title || course.name}
+          </h2>
+          {/* The course's own name above: the centre's, so two of its courses tell apart. */}
+          {course.title && course.title !== course.name ? (
+            <p className="-mt-1 text-xs font-semibold text-[var(--color-foreground)]/70">{course.name}</p>
+          ) : null}
           {course.summary ? (
             <p className="line-clamp-2 text-sm leading-relaxed text-[var(--color-muted-foreground)]">{course.summary}</p>
           ) : (

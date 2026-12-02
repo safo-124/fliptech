@@ -11,6 +11,7 @@ import type { MyCourse } from "@/lib/types";
 
 import { clock } from "./LessonPlayer";
 import { ProgressRing } from "./ProgressRing";
+import {courseHref} from "@/lib/course-href";
 
 /**
  * "Continue learning" on /learn: the courses this trainee has going, each a
@@ -41,7 +42,7 @@ export function ContinueLearning() {
       </div>
       <ul className="mt-4 flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:thin]">
         {courses.map((row) => (
-          <li key={row.course.id} className="w-[min(20rem,80vw)] shrink-0 snap-start">
+          <li key={row.course.course_id ?? row.course.id} className="w-[min(20rem,80vw)] shrink-0 snap-start">
             <ResumeCard row={row} />
           </li>
         ))}
@@ -52,7 +53,7 @@ export function ContinueLearning() {
 
 export function ResumeCard({ row }: { row: MyCourse }) {
   const t = useTranslations("MyLearning");
-  const href = `/learn/${row.course.area_slug}/${row.course.slug}${row.resume ? `?lesson=${row.resume.id}` : ""}`;
+  const href = `${courseHref(row.course)}${row.resume ? `?lesson=${row.resume.id}` : ""}`;
   const share = row.total ? (row.done / row.total) * 100 : 0;
   return (
     <Link

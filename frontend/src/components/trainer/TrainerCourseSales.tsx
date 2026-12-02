@@ -27,7 +27,12 @@ type Errors = Record<string, string | undefined>;
  * paid. Payments go through Paystack and are split straight to the
  * trainer's account; see backend courses/views.py.
  */
-export function TrainerCourseSales({onSaved}: {onSaved?: () => void} = {}) {
+/** `onlineCourse`: which of the centre's online courses to price (its id);
+ *  none for the first. The payout account is the centre's, for them all. */
+export function TrainerCourseSales({
+  onSaved,
+  onlineCourse,
+}: {onSaved?: () => void; onlineCourse?: string | null} = {}) {
   const t = useTranslations("TrainerCourse");
   const [course, setCourse] = useState<TrainerCourse | null>(null);
   const [editingPayout, setEditingPayout] = useState(false);
@@ -39,7 +44,7 @@ export function TrainerCourseSales({onSaved}: {onSaved?: () => void} = {}) {
 
   useEffect(() => {
     let active = true;
-    getTrainerCourse()
+    getTrainerCourse(onlineCourse)
       .then((loaded) => {
         if (!active) return;
         setCourse(loaded);
@@ -52,7 +57,7 @@ export function TrainerCourseSales({onSaved}: {onSaved?: () => void} = {}) {
     return () => {
       active = false;
     };
-  }, [t]);
+  }, [t, onlineCourse]);
 
   function fail(reason: unknown) {
     if (reason instanceof TrainerApiError && Object.keys(reason.fields).some((key) => key !== "detail")) {
@@ -69,7 +74,7 @@ export function TrainerCourseSales({onSaved}: {onSaved?: () => void} = {}) {
     setProblem(null);
     setMessage(null);
     try {
-      const saved = await setCoursePrice(price.trim());
+      const saved = await setCoursePrice(price.trim(), onlineCourse);
       setCourse(saved);
       onSaved?.();
       setPrice(saved.price ?? "");
@@ -134,7 +139,7 @@ export function TrainerCourseSales({onSaved}: {onSaved?: () => void} = {}) {
                     setEditingPayout(false);
                     setMessage(t("payoutSaved"));
                     onSaved?.();
-                    void getTrainerCourse()
+                    void getTrainerCourse(onlineCourse)
                       .then(setCourse)
                       .catch(() => null);
                   }}

@@ -38,7 +38,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.app_auth import payment_return
-from providers.learning import _courses
+from providers.learning import course_lessons, course_path, find_course
 from providers.serializers import video_sources
 from providers.trainer_views import IsActiveTrainer, _account, _profile_for
 from providers.video_hls import HLS_PREFIX, stream_url
@@ -50,10 +50,12 @@ from .learner import learner_state
 from .models import (
     MAX_PRICE,
     MIN_PRICE,
+    CourseOffer,
     CoursePromoCode,
     CoursePurchase,
     first_offer_or_create,
     offer_of,
+    offer_rows,
 )
 
 logger = logging.getLogger(__name__)
@@ -70,19 +72,35 @@ def _trainer_provider(request):
     return provider
 
 
-def _offer_payload(provider):
-    offer = offer_for(provider)
+def _studio_offer(request, provider):
+    """The online course a trainer request is about: ?course=<id>, one of
+    the centre's; the first when none is named."""
+    wanted = request.query_params.get("course")
+    if wanted:
+        offer = CourseOffer.objects.filter(provider=provider, pk=wanted).first()
+        if offer is None:
+            raise NotFound(_("No such course."))
+        return offer
+    return first_offer_or_create(provider)
+
+
+def _offer_payload(provider, offer=None):
+    offer = offer or offer_for(provider)
     paid = CoursePurchase.objects.filter(provider=provider, status=CoursePurchase.Status.PAID)
+    if offer is not None:
+        paid = paid.filter(offer_rows(offer))
+    account = offer if offer is None or offer.is_first else offer_of(provider)
     return {
         "payments_enabled": paystack.enabled(),
         "price": f"{offer.price:.2f}" if offer is not None and offer.price else None,
         "min_price": f"{MIN_PRICE:.2f}",
+        # One payout account per centre, kept on its first course.
         "payout": {
             "ready": bool(offer and offer.payout_ready),
-            "bank_code": offer.payout_bank_code if offer else "",
-            "bank_name": offer.payout_bank_name if offer else "",
-            "account_last4": offer.payout_account_last4 if offer else "",
-            "account_name": offer.payout_account_name if offer else "",
+            "bank_code": account.payout_bank_code if account else "",
+            "bank_name": account.payout_bank_name if account else "",
+            "account_last4": account.payout_account_last4 if account else "",
+            "account_name": account.payout_account_name if account else "",
         },
         "sales": {
             "count": paid.count(),
@@ -99,7 +117,8 @@ class TrainerCourseView(APIView):
 
     @extend_schema(responses={200: None})
     def get(self, request):
-        return Response(_offer_payload(_trainer_provider(request)))
+        provider = _trainer_provider(request)
+        return Response(_offer_payload(provider, _studio_offer(request, provider)))
 
     @extend_schema(request=None, responses={200: None})
     def patch(self, request):
@@ -125,7 +144,7 @@ class TrainerCourseView(APIView):
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-        offer, _created = (first_offer_or_create(provider), False)
+        offer = _studio_offer(request, provider)
         if price is not None:
             if not paystack.enabled():
                 return Response(
@@ -139,7 +158,7 @@ class TrainerCourseView(APIView):
                 )
         offer.price = price
         offer.save(update_fields=["price", "updated_at"])
-        return Response(_offer_payload(provider))
+        return Response(_offer_payload(provider, offer))
 
 
 class TrainerPayoutBanksView(APIView):
@@ -222,8 +241,10 @@ class TrainerPayoutView(APIView):
 # The trainee's side
 
 
-def _course_or_404(area_slug, slug):
-    course = _courses().filter(area__slug=area_slug, slug=slug).first()
+def _course_or_404(area_slug, slug, request=None):
+    """The course page's row: ?course=<slug> for a centre's other courses."""
+    wanted = request.query_params.get("course", "") if request is not None else ""
+    course = find_course(area_slug, slug, wanted)
     if course is None:
         raise NotFound(_("No such course."))
     return course
@@ -242,8 +263,8 @@ class CourseAccessView(APIView):
 
     @extend_schema(responses={200: None})
     def get(self, request, area_slug, slug):
-        course = _course_or_404(area_slug, slug)
-        lessons = list(course.shown_videos)
+        course = _course_or_404(area_slug, slug, request)
+        lessons = course_lessons(course)
         gate = gate_for(course, request, videos=lessons)
         trainee = own_trainee_account(request)
         offer = offer_for(course)
@@ -298,13 +319,19 @@ class CourseBuyView(APIView):
             return Response(
                 {"detail": _("Sign in to buy a course.")}, status=status.HTTP_401_UNAUTHORIZED
             )
-        course = _course_or_404(area_slug, slug)
+        course = _course_or_404(area_slug, slug, request)
         gate = gate_for(course, request)
         if not gate.price:
             return Response({"detail": _("This course is free.")}, status=status.HTTP_409_CONFLICT)
         if gate.owned:
             return Response(
                 {"detail": _("You already have this course."), "owned": True},
+                status=status.HTTP_409_CONFLICT,
+            )
+        offer = offer_of(course)
+        if not offer.is_active:
+            return Response(
+                {"detail": _("This course is not for sale at the moment.")},
                 status=status.HTTP_409_CONFLICT,
             )
         if is_ratelimited(request, group="course-buy", key="user", rate="20/h", increment=True):
@@ -327,6 +354,7 @@ class CourseBuyView(APIView):
         purchase = CoursePurchase.objects.create(
             reference=f"fc-{secrets.token_hex(10)}",
             provider=course,
+            course=offer,
             trainee=trainee,
             amount_pesewas=int(price * 100),
             promo_code=code.code if code else "",
@@ -334,7 +362,7 @@ class CourseBuyView(APIView):
         )
         callback = payment_return(
             request,
-            f"{settings.PUBLIC_SITE_URL.rstrip('/')}/learn/{course.area.slug}/{course.slug}"
+            f"{settings.PUBLIC_SITE_URL.rstrip('/')}{course_path(course)}"
             f"?purchase={purchase.reference}",
         )
         try:
@@ -343,11 +371,15 @@ class CourseBuyView(APIView):
                 amount_pesewas=purchase.amount_pesewas,
                 reference=purchase.reference,
                 callback_url=callback,
-                subaccount=offer_of(course).paystack_subaccount,
+                subaccount=offer.subaccount,
                 # Fliiptech's share, the same for every course whatever the
                 # subaccount was set up with.
                 transaction_charge=course_commission_pesewas(purchase.amount_pesewas),
-                metadata={"provider_id": course.pk, "trainee_id": trainee.pk},
+                metadata={
+                    "provider_id": course.pk,
+                    "course_id": offer.pk,
+                    "trainee_id": trainee.pk,
+                },
             )
         except paystack.PaystackError as exc:
             purchase.status = CoursePurchase.Status.FAILED
@@ -361,7 +393,12 @@ class CourseBuyView(APIView):
 
 
 def usable_code(course, typed):
-    code = CoursePromoCode.objects.filter(provider=course, code__iexact=typed.strip()).first()
+    """A promo code that works for the course this row stands for."""
+    codes = CoursePromoCode.objects.filter(provider=course, code__iexact=typed.strip())
+    offer = offer_of(course)
+    if offer is not None:
+        codes = codes.filter(offer_rows(offer))
+    code = codes.first()
     return code if code is not None and code.usable else None
 
 
@@ -378,7 +415,7 @@ class CourseCodeCheckView(APIView):
                 {"detail": _("Too many attempts. Try again later.")},
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
-        course = _course_or_404(area_slug, slug)
+        course = _course_or_404(area_slug, slug, request)
         gate = gate_for(course, request)
         code = usable_code(course, str(request.data.get("code") or ""))
         if not gate.price or code is None:
