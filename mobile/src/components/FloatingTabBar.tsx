@@ -11,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ACTIONS_HEIGHT } from "@/components/FloatingActions";
 import { colors, fonts, radius, shadow } from "@/theme/tokens";
 
 /** The bar's own height, without the gap under it. */
@@ -48,10 +49,11 @@ export function useTabBarVisibility() {
   return useContext(VisibilityContext);
 }
 
-/** Space a scrolling screen leaves at its foot so the bar never covers it. */
+/** Space a scrolling screen leaves at its foot so neither the bar nor the
+ * map and messages buttons above it (FloatingActions) cover its end. */
 export function useTabBarSpace() {
   const insets = useSafeAreaInsets();
-  return TAB_BAR_HEIGHT + BOTTOM_GAP + insets.bottom + 16;
+  return TAB_BAR_HEIGHT + BOTTOM_GAP + insets.bottom + ACTIONS_HEIGHT + 8;
 }
 
 // --------------------------------------------------------------------------
@@ -66,7 +68,17 @@ export function useTabBarSpace() {
  * smartphones, and an icon alone is a guess. A badge (a dot or a number)
  * comes from a screen's `tabBarBadge` option.
  */
-export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
+export function FloatingTabBar({
+  state,
+  descriptors,
+  emitter,
+  navigateToTab,
+  actions,
+}: BottomTabBarProps & {
+  /** The round map and messages buttons that ride above the bar
+   * (components/FloatingActions.tsx). */
+  actions?: ReactNode;
+}) {
   const insets = useSafeAreaInsets();
   const visibility = useTabBarVisibility();
   const [width, setWidth] = useState(0);
@@ -86,7 +98,23 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
     };
   });
 
+  // The map and messages buttons ride above the bar; when it slides away
+  // on scroll they drop into its place, so they never leave the screen.
+  const actionsStyle = useAnimatedStyle(() => {
+    const hidden = visibility?.hidden.get() ?? 0;
+    return { transform: [{ translateY: withTiming(hidden ? TAB_BAR_HEIGHT : 0) }] };
+  });
+
   return (
+    <>
+    {actions ? (
+      <Animated.View
+        pointerEvents="box-none"
+        style={[styles.actions, { bottom: BOTTOM_GAP + insets.bottom + TAB_BAR_HEIGHT + 12 }, actionsStyle]}
+      >
+        {actions}
+      </Animated.View>
+    ) : null}
     <Animated.View
       pointerEvents="box-none"
       style={[styles.wrap, { bottom: BOTTOM_GAP + insets.bottom }, barStyle]}
@@ -148,10 +176,12 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
         })}
       </View>
     </Animated.View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  actions: { position: "absolute", right: SIDE_GAP },
   wrap: {
     position: "absolute",
     left: SIDE_GAP,

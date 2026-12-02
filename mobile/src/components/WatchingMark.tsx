@@ -11,7 +11,7 @@
  * With the system's "reduce motion" on, they stay still, looking ahead.
  */
 
-import { useEffect, useRef, type ComponentRef } from "react";
+import { useEffect, useId, useRef, type ComponentRef } from "react";
 import { View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -45,6 +45,8 @@ export function WatchingMark({
   /** The last tap on the screen, in window coordinates. */
   tap?: { x: number; y: number; at: number } | null;
 }) {
+  // Each mark its own gradient ids: two on one web page would share one.
+  const uid = `watch${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const reduced = useReducedMotion();
   const scale = size / 48;
   const box = useRef<ComponentRef<typeof View>>(null);
@@ -111,22 +113,22 @@ export function WatchingMark({
     <View ref={box} style={{ width: size, height: size }} pointerEvents="none">
       <Svg width={size} height={size} viewBox="0 0 48 48">
         <Defs>
-          <LinearGradient id="watch-gradient" x1={x1} y1={y1} x2={x2} y2={y2} gradientUnits="userSpaceOnUse">
+          <LinearGradient id={`${uid}-gradient`} x1={x1} y1={y1} x2={x2} y2={y2} gradientUnits="userSpaceOnUse">
             <Stop offset="0" stopColor={MARK_COLOURS.start} />
             <Stop offset="0.5" stopColor={MARK_COLOURS.middle} />
             <Stop offset="1" stopColor={MARK_COLOURS.end} />
           </LinearGradient>
-          <RadialGradient id="watch-highlight" cx={cx} cy={cy} r={r} gradientUnits="userSpaceOnUse">
+          <RadialGradient id={`${uid}-highlight`} cx={cx} cy={cy} r={r} gradientUnits="userSpaceOnUse">
             <Stop offset={from} stopColor="#ffffff" stopOpacity={opacity} />
             <Stop offset="1" stopColor="#ffffff" stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        <G fill="url(#watch-gradient)">
+        <G fill={`url(#${uid}-gradient)`}>
           {PETAL_PATHS.map((d) => (
             <Path key={d} d={d} />
           ))}
         </G>
-        <G fill="url(#watch-highlight)">
+        <G fill={`url(#${uid}-highlight)`}>
           {PETAL_PATHS.map((d) => (
             <Path key={d} d={d} />
           ))}

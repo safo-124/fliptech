@@ -1,4 +1,19 @@
-import { firstTab, forTab, inOrder, topicOf, totalUnread, type ChatRole } from "./messages";
+import {
+  applyFilter,
+  chatTime,
+  dayGroup,
+  filtersFor,
+  firstTab,
+  forTab,
+  initialsOf,
+  inOrder,
+  previewOf,
+  sentByYou,
+  topicOf,
+  topicTag,
+  totalUnread,
+  type ChatRole,
+} from "./messages";
 import type { ChatSummary } from "./types";
 
 const role = (name: ChatRole["role"], unread = 0, waiting = 0): ChatRole => ({ role: name, unread, waiting });
@@ -55,5 +70,45 @@ describe("tabs", () => {
     about.last = { ...about.last!, product: { id: 5, name: "Woven basket", price: null, photo: null } } as ChatSummary["last"];
     expect(topicOf(about)).toBe("Woven basket");
     expect(topicOf(chat(2))).toBeNull();
+  });
+});
+
+describe("the list's filters and rows", () => {
+  it("offers Waiting only to a shop or a workshop, and filters by it", () => {
+    expect(filtersFor("buying")).toEqual(["all", "unread"]);
+    expect(filtersFor("selling")).toEqual(["all", "waiting", "unread"]);
+    const asked = chat(1, { from: "buyer" });
+    const answered = chat(2, { from: "seller", unread: 1 });
+    expect(applyFilter([asked, answered], "selling", "waiting")).toEqual([asked]);
+    expect(applyFilter([asked, answered], "selling", "unread")).toEqual([answered]);
+    expect(applyFilter([asked, answered], "selling", "all")).toHaveLength(2);
+  });
+
+  it("says whose the last word was and what it said", () => {
+    expect(sentByYou(chat(1, { from: "buyer" }), "buying")).toBe(true);
+    expect(sentByYou(chat(1, { from: "buyer" }), "selling")).toBe(false);
+    const shared = chat(3);
+    shared.last = { ...shared.last!, kind: "phone", body: "0240000000" };
+    expect(previewOf(shared)).toBe("Shared a phone number");
+  });
+
+  it("makes initials, a day heading and a time", () => {
+    expect(initialsOf("Adenta Hairdressing Enterprise")).toBe("AH");
+    expect(initialsOf("  kofi ")).toBe("K");
+    const now = new Date(2026, 11, 2, 15, 0);
+    expect(dayGroup(new Date(2026, 11, 2, 9, 5).toISOString(), now)).toBe("Today");
+    expect(dayGroup(new Date(2026, 11, 1, 9, 5).toISOString(), now)).toBe("Earlier");
+    expect(chatTime(new Date(2026, 11, 2, 9, 5).toISOString(), now)).toBe("09:05");
+    expect(chatTime(new Date(2026, 10, 30, 9, 5).toISOString(), now)).toBe("Mon");
+    expect(chatTime(new Date(2026, 9, 3, 9, 5).toISOString(), now)).toBe("3 Oct");
+  });
+
+  it("tags a chat with its product or course", () => {
+    const about = chat(4);
+    about.last = { ...about.last!, product: { id: 9, name: "Metal gate", price: "900", photo: "p.jpg" } };
+    expect(topicTag(about)).toEqual({ label: "Metal gate", photo: "p.jpg", course: false });
+    about.last = { ...about.last!, product: null, course: { reference: "r", title: "Braiding", fee: "600", starts: null } };
+    expect(topicTag(about)).toEqual({ label: "Braiding · GH₵600", photo: null, course: true });
+    expect(topicTag(chat(5))).toBeNull();
   });
 });

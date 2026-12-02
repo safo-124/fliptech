@@ -7,7 +7,6 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import { WorkshopRow } from "@/components/Cards";
 import { CategoryRow } from "@/components/CategoryRow";
-import { MapButton } from "@/components/MapButton";
 import { PageHeader } from "@/components/PageHeader";
 import { SelectChip, areaOptions } from "@/components/PickerSheet";
 import { Screen } from "@/components/Screen";
@@ -85,7 +84,6 @@ export default function ExploreScreen() {
         onSearch={setQ}
         live
         initial={params.q ?? ""}
-        action={<MapButton onPress={() => router.push("/map")} />}
       />
       <CategoryRow list="training" selected={category} onSelect={setCategory} />
       <View style={styles.sorts}>

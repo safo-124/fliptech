@@ -1,5 +1,6 @@
 import { Tabs } from "expo-router/tabs";
 
+import { FloatingActions } from "@/components/FloatingActions";
 import { FloatingTabBar, useTabBarVisibility } from "@/components/FloatingTabBar";
 import { totalUnread } from "@/lib/messages";
 import { useChatCounts } from "@/lib/use-chat-counts";
@@ -14,7 +15,8 @@ export default function TabsLayout() {
   const unread = totalUnread(useChatCounts());
   return (
     <Tabs
-      tabBar={(props) => <FloatingTabBar {...props} />}
+      // The map and messages buttons ride above the bar, on every tab.
+      tabBar={(props) => <FloatingTabBar {...props} actions={<FloatingActions />} />}
       screenOptions={{ headerShown: false }}
       // A new tab always starts with the bar showing.
       screenListeners={{
