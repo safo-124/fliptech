@@ -63,7 +63,7 @@ export default function LearnScreen() {
             </Text>
             {courses.data.results.map((course) => (
               <CourseCard
-                key={course.id}
+                key={course.course_id ?? course.id}
                 course={course}
                 fill
                 onPress={() => router.push(courseRoute(course) as Href)}
