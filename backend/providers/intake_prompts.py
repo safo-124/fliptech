@@ -58,7 +58,7 @@ def _text(to, message):
     from appsupport.notify import notify
 
     try:
-        notify(to, message, link="/trainer/dashboard", send=send_sms)
+        notify(to, message, link="/trainer/dashboard#listing", send=send_sms)
     except Exception:  # noqa: BLE001 - one failed text must not stop the rest
         logger.exception("Could not text a trainer for a course's next date")
 
@@ -66,7 +66,8 @@ def _text(to, message):
 def ask_for_next_dates(today=None):
     """Text the trainers of each course that is due. Returns how many courses."""
     asked = 0
-    link = f"{settings.PUBLIC_SITE_URL.rstrip('/')}/trainer/dashboard"
+    # Straight to "Your courses", where each course's dates are set.
+    link = f"{settings.PUBLIC_SITE_URL.rstrip('/')}/trainer/dashboard#listing"
     for programme in due(today):
         phones = _phones(programme.provider)
         if not phones:

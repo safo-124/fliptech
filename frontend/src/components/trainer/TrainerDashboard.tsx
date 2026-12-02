@@ -3,8 +3,6 @@
 import {
   AlertCircle,
   ArrowRight,
-  BadgeCheck,
-  BookOpen,
   Building2,
   CalendarDays,
   CheckCircle2,
@@ -34,6 +32,7 @@ import type {TrainerTab} from "@/components/trainer/TrainerNav";
 import {TRAINER_TAB_KEYS, useTrainerTabs} from "@/components/trainer/TrainerNav";
 import {TrainerCourseSales} from "@/components/trainer/TrainerCourseSales";
 import {TrainerReviews} from "@/components/trainer/TrainerReviews";
+import {TrainerCourses} from "@/components/trainer/TrainerCourses";
 import {TrainerShopCard} from "@/components/trainer/TrainerShopCard";
 import {TrainerVideos} from "@/components/trainer/TrainerVideos";
 import {Badge} from "@/components/ui/badge";
@@ -362,7 +361,6 @@ function PerformancePanel({
 export function TrainerDashboard() {
   const t = useTranslations("TrainerDashboard");
   const tStatus = useTranslations("ListingStatus");
-  const tFormat = useTranslations("Format");
   const tabs = useTrainerTabs();
   const [session, setSession] = useState<TrainerSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -701,7 +699,7 @@ export function TrainerDashboard() {
       ) : null}
 
       {tab === "listing" ? (
-      <div className="grid items-stretch gap-5 lg:grid-cols-2">
+      <div className="grid items-stretch gap-5">
         <section aria-labelledby="workshop-details-heading">
           <Card className="h-full">
             <CardHeader className="flex-row items-center gap-3 pb-4 sm:px-6">
@@ -753,75 +751,11 @@ export function TrainerDashboard() {
           </Card>
         </section>
 
-        {profile.programme ? (
-          <section aria-labelledby="course-details-heading">
-            <Card className="h-full">
-              <CardHeader className="flex-row items-center gap-3 pb-4 sm:px-6">
-                <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--color-brand-soft)] text-[var(--color-brand-strong)]">
-                  <BookOpen aria-hidden="true" className="size-4" />
-                </div>
-                <div>
-                  <h2 id="course-details-heading" className="font-semibold">
-                    {t("firstCourse")}
-                  </h2>
-                  <CardDescription>{t("firstCourseBody")}</CardDescription>
-                </div>
-              </CardHeader>
-              <Separator />
-              <CardContent className="pt-2 sm:px-6">
-                <DetailList
-                  rows={[
-                    {label: t("course"), value: profile.programme.title},
-                    {
-                      label: t("trade"),
-                      value: (
-                        <span className="inline-flex items-center gap-1.5">
-                          <BadgeCheck aria-hidden="true" className="size-3.5 text-[var(--color-muted-foreground)]" />
-                          {profile.programme.trade.name}
-                        </span>
-                      ),
-                    },
-                    {label: t("fee"), value: formatFee(String(profile.programme.fee), tFormat)},
-                    {
-                      label: t("duration"),
-                      value: tFormat("weeks", {count: profile.programme.duration_weeks}),
-                    },
-                    {
-                      label: t("nextIntake"),
-                      value: profile.programme.intake?.start_date
-                        ? formatDate(profile.programme.intake.start_date)
-                        : t("dateNotSet"),
-                    },
-                  ]}
-                />
-              </CardContent>
-            </Card>
-          </section>
-        ) : (
-          <section aria-labelledby="no-course-heading">
-            <Card className="h-full">
-              <CardHeader className="sm:px-6">
-                <div className="mb-1 grid size-10 place-items-center rounded-xl bg-[var(--color-muted)] text-[var(--color-muted-foreground)]">
-                  <BookOpen aria-hidden="true" className="size-4" />
-                </div>
-                <CardTitle id="no-course-heading">{t("noCourseTitle")}</CardTitle>
-                <CardDescription>{t("noCourseBody")}</CardDescription>
-              </CardHeader>
-              {profile.editable ? (
-                <CardFooter className="sm:px-6">
-                  <Button asChild variant="outline" className="w-full sm:w-auto">
-                    <Link href="/trainer/join">
-                      {t("addFirstCourse")}
-                      <ArrowRight aria-hidden="true" />
-                    </Link>
-                  </Button>
-                </CardFooter>
-              ) : null}
-            </Card>
-          </section>
-        )}
       </div>
       ) : null}
+
+      {/* Every course the centre teaches: add, change, copy, pause. */}
+      {tab === "listing" ? <TrainerCourses onVideos={() => goTo("videos")} /> : null}
 
       {tab === "overview" ? <TrainerShopCard /> : null}
 

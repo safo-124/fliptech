@@ -103,6 +103,7 @@ export const TRAINER_CLIENT_NAMESPACES = [
   "CourseStudio",
   "PayoutAccount",
   "TrainerReviews",
+  "TrainerCourses",
   "TrainerAccount",
   "TrainerAccountNotice",
   "TrainerNav",

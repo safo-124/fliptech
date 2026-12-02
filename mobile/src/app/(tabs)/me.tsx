@@ -53,6 +53,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       { icon: UserRound, label: "Teach a course or list your workshop", site: "/join" },
       { icon: Store, label: "Sell on the marketplace", site: "/sell", sellerOnly: false },
       { icon: Inbox, label: "Business messages", to: "/inbox", signedIn: true, businessOnly: true },
+      { icon: BookOpen, label: "My workshop: courses", to: "/trainer/courses", signedIn: true, trainerOnly: true },
       { icon: Video, label: "My workshop: videos", to: "/trainer/videos", signedIn: true, trainerOnly: true },
       { icon: Wallet, label: "My shop: sales and stock", to: "/seller", signedIn: true, sellerOnly: true },
     ],
