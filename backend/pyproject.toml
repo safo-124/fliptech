@@ -17,3 +17,4 @@ DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py", "*_test.py"]
 addopts = "--reuse-db"
 testpaths = ["."]
+markers = ["farming_trades: keep the Agriculture trades catalog 0012 adds (see conftest.py)"]

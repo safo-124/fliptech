@@ -56,3 +56,28 @@ def _marketplace_full_options(settings):
     settings.MARKETPLACE_EXTRAS = True
     settings.MARKETPLACE_DELIVERY = True
     settings.MARKETPLACE_HOLD_PAYMENTS = False
+
+
+@pytest.fixture(autouse=True)
+def _no_farming_trades(request):
+    """catalog 0012 adds the Agriculture category's first trades to every
+    database, tests' included. Tests written before it count on an empty
+    trade list, so each test starts without them (the category stays, as the
+    seven others do); catalog/tests/test_categories.py tests them with
+    @pytest.mark.farming_trades."""
+    uses_db = request.node.get_closest_marker("django_db") or {"db", "transactional_db"} & set(
+        request.fixturenames
+    )
+    if not uses_db or request.node.get_closest_marker("farming_trades"):
+        yield
+        return
+    import importlib
+
+    request.getfixturevalue(
+        "transactional_db" if "transactional_db" in request.fixturenames else "db"
+    )
+    from catalog.models import Trade
+
+    added = importlib.import_module("catalog.migrations.0012_agriculture_category")
+    Trade.objects.filter(slug__in=[slug for slug, _name, _words in added.TRADES]).delete()
+    yield

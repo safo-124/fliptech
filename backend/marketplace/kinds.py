@@ -170,7 +170,9 @@ KINDS = {
             "doughnut",
             "doughnuts",
         ],
-        [],
+        # Food processing moved to Agriculture (catalog 0012); its products are
+        # still food, as are agro-processing's.
+        ["food-processing", "agro-processing"],
         ["hospitality-culinary"],
     ),
     "soap-oils": (

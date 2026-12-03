@@ -64,6 +64,7 @@ class TradeCategory(TimeStampedModel):
         CHEF = "chef", "Chef's hat: food, guests"
         LAPTOP = "laptop", "Laptop: computer and phone work"
         HOUSE = "house", "House: home and everyday life"
+        SPROUT = "sprout", "Sprout: farming, livestock, agro-processing"
 
     name = models.CharField(max_length=100, unique=True)
     slug = models.SlugField(max_length=100, unique=True)
