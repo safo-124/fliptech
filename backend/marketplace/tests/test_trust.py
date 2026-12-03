@@ -487,8 +487,8 @@ def held(settings):
     settings.MARKETPLACE_RELEASE_DAYS = 3
 
 
-def paid_held_order(client, world, calls):
-    bag = product(world["ama"], "Bag", price="100.00")
+def paid_held_order(client, world, calls, name="Bag"):
+    bag = product(world["ama"], name, price="100.00")
     verify_phone(client)
     response = client.post(
         reverse("product-order-create", args=[bag.pk]),

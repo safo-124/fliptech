@@ -190,6 +190,14 @@ def summary(area="all", days=7, now=None):
             "action": "Review",
         },
         {
+            "label": "Payouts to sellers that could not be sent",
+            "count": Order.objects.filter(status=PaymentStatus.PAID, payout=Order.Payout.FAILED)
+            .exclude(stage=Order.Stage.REFUNDED)
+            .count(),
+            "url": reverse("admin:payouts") + "?tab=stuck",
+            "action": "Open",
+        },
+        {
             "label": "Held payments due to be sent",
             "count": payouts.due_for_release(now).count(),
             "url": order_admin + "?payout__exact=held",

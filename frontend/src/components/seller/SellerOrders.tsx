@@ -473,10 +473,12 @@ function ProblemReply({ reference, replied }: { reference: string; replied: stri
   );
 }
 
-/** Where the money is: paid out, held (and why), refunded. */
+/** Where the money is: paid out, held (and until when), on its way, or
+ *  stuck, order by order, with this month's sums and where it is paid into. */
 function PayoutsSummary() {
   const t = useTranslations("SellerDashboard");
   const [data, setData] = useState<SellerPayouts | null>(null);
+  const [all, setAll] = useState(false);
   useEffect(() => {
     getSellerPayouts()
       .then(setData)
@@ -488,11 +490,18 @@ function PayoutsSummary() {
     { label: t("payoutsHeld"), value: data.totals.held, tone: "text-[var(--color-warn)]" },
     { label: t("payoutsRefunded"), value: data.totals.refunded, tone: "text-[var(--color-muted-foreground)]" },
   ];
+  const rows = all ? data.results : data.results.slice(0, 6);
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t("payoutsTitle")}</CardTitle>
-        <CardDescription>{t("payoutsHeldWhy")}</CardDescription>
+        <CardDescription>
+          {data.account
+            ? t("payoutsInto", { bank: data.account.bank, last4: data.account.last4 })
+            : t("payoutsNoAccount")}
+          {" · "}
+          {t("payoutsHeldWhy")}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <dl className="grid grid-cols-3 gap-3">
@@ -503,7 +512,74 @@ function PayoutsSummary() {
             </div>
           ))}
         </dl>
+        <ul className="mt-4 divide-y divide-[var(--color-border)]">
+          {rows.map((row) => (
+            <PayoutRow key={row.reference} row={row} />
+          ))}
+        </ul>
+        {data.results.length > rows.length ? (
+          <button
+            type="button"
+            onClick={() => setAll(true)}
+            className="mt-2 text-sm font-semibold text-[var(--color-brand)] hover:underline"
+          >
+            {t("payoutsShowAll", { count: data.results.length })}
+          </button>
+        ) : null}
+        {data.month ? (
+          <p className="mt-3 text-xs text-[var(--color-muted-foreground)]">
+            {t("payoutsMonth", {
+              sold: formatCedis(data.month.sold),
+              commission: formatCedis(data.month.commission),
+              paidOut: formatCedis(data.month.paid_out),
+              toCome: formatCedis(data.month.to_come),
+            })}
+          </p>
+        ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+const PILL: Record<string, string> = {
+  held: "bg-[var(--color-brand-soft)] text-[var(--color-brand)]",
+  handover: "bg-[var(--color-muted)] text-[var(--color-muted-foreground)]",
+  problem: "bg-[var(--color-warn-bg)] text-[var(--color-warn)]",
+  sending: "bg-[var(--color-brand-soft)] text-[var(--color-brand)]",
+  paid: "bg-[var(--color-visit-bg)] text-[var(--color-visit)]",
+  failed: "bg-[var(--color-destructive)]/10 text-[var(--color-destructive)]",
+  refunded: "bg-[var(--color-muted)] text-[var(--color-muted-foreground)]",
+};
+
+function PayoutRow({ row }: { row: SellerPayouts["results"][number] }) {
+  const t = useTranslations("SellerDashboard");
+  const status = row.status ?? (row.state === "paid_out" ? "paid" : row.state);
+  const day = (value: string | null | undefined) =>
+    value ? new Date(value).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : null;
+  let label: string;
+  if (status === "held") label = row.due ? t("payoutsStatus.held", { date: day(row.due)! }) : t("payoutsStatus.heldNoDate");
+  else if (status === "paid") label = row.released_at ? t("payoutsStatus.paid", { date: day(row.released_at)! }) : t("payoutsStatus.paidNoDate");
+  else if (status === "failed") label = row.fix === "account" ? t("payoutsStatus.failedAccount") : t("payoutsStatus.failed");
+  else label = t(`payoutsStatus.${status}`);
+  return (
+    <li className="flex items-start justify-between gap-3 py-2.5 text-sm">
+      <div className="min-w-0">
+        <p className="truncate">
+          <span className="font-semibold">{row.reference.toUpperCase()}</span> · {row.product}
+          {row.quantity && row.quantity > 1 ? ` ×${row.quantity}` : ""}
+        </p>
+        {row.gross && row.commission ? (
+          <p className="text-xs text-[var(--color-muted-foreground)]">
+            {t("payoutsLess", { gross: formatCedis(row.gross), commission: formatCedis(row.commission) })}
+          </p>
+        ) : null}
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="font-bold tabular-nums">{formatCedis(row.yours)}</p>
+        <span className={`mt-1 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-bold ${PILL[status] ?? PILL.handover}`}>
+          {label}
+        </span>
+      </div>
+    </li>
   );
 }

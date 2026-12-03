@@ -64,6 +64,9 @@ def release(order):
             Order.Payout.FAILED,
         ):
             return order
+        # Where it was before this try: a retry of a failed transfer that
+        # fails again tells the seller nothing new (payout_notices).
+        before = order.payout
         if order.stage in (Order.Stage.PROBLEM, Order.Stage.REFUNDED) or not order.fully_paid:
             # Nothing goes to the seller while a deposit order's balance is
             # still owed: the seller's share includes money not yet paid.
@@ -77,9 +80,11 @@ def release(order):
             order.save(update_fields=["transfer_note", "updated_at"])
             return order
         if not order.seller.paystack_recipient:
+            was = before
             order.payout = Order.Payout.FAILED
             order.transfer_note = "The seller has no payout account for transfers."
             order.save(update_fields=["payout", "transfer_note", "updated_at"])
+            _notice(order, was)
             return order
         order.payout = Order.Payout.SENDING
         order.transfer_reference = transfer_reference(order)
@@ -93,36 +98,53 @@ def release(order):
             reason=f"Order {order.reference}: {order.product_name}"[:100],
         )
     except paystack.PaystackError as exc:
-        return _settle(order, Order.Payout.FAILED, str(exc))
+        return _settle(order, Order.Payout.FAILED, str(exc), was=before)
     if state == "success":
-        return _settle(order, Order.Payout.RELEASED, "")
+        return _settle(order, Order.Payout.RELEASED, "", was=before)
     if state == "otp":
         return _settle(
             order,
             Order.Payout.FAILED,
             "Paystack wants an OTP for transfers. Turn off OTP for transfers in "
             "the Paystack dashboard, then release again.",
+            was=before,
         )
     # "pending" or "received": Paystack's transfer webhook finishes it.
+    _notice(order, before)
     return order
 
 
-def _settle(order, payout, note):
+def _notice(order, was):
+    """Tell the seller where their money is, once the change is saved."""
+    from . import payout_notices
+
+    transaction.on_commit(lambda: payout_notices.changed(order, was))
+
+
+def _settle(order, payout, note, *, was=None):
+    """`was`: where the payout stood before this try, when the caller set it
+    to SENDING on the way (release); otherwise its state now."""
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order.pk)
         if order.payout in (Order.Payout.RELEASED, Order.Payout.REFUNDED):
             return order
+        was = order.payout if was is None else was
         order.payout = payout
         order.transfer_note = note[:200]
         if payout == Order.Payout.RELEASED:
             order.released_at = timezone.now()
         order.save(update_fields=["payout", "transfer_note", "released_at", "updated_at"])
+        _notice(order, was)
         return order
 
 
 def transfer_event(event, data):
     """Paystack's transfer.success / transfer.failed / transfer.reversed."""
     reference = str((data or {}).get("reference") or "")
+    if not reference:
+        # An order that was never sent has an empty reference: an event
+        # without one must not match it.
+        return None
     order = Order.objects.filter(transfer_reference=reference).first()
     if order is None:
         return None

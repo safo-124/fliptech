@@ -580,8 +580,21 @@ export type SellerPayouts = {
     stage: string;
     due: string | null;
     waiting_for: "" | "handover" | "buyer" | "problem";
+    quantity?: number;
+    /** What the buyer paid online for it, before Fliiptech's commission. */
+    gross?: string;
+    commission?: string;
+    /** Exactly where its money is. */
+    status?: "held" | "handover" | "problem" | "sending" | "paid" | "failed" | "refunded";
+    /** "account": the seller's payout account is the problem. */
+    fix?: "" | "account";
+    released_at?: string | null;
   }[];
   totals: {paid_out: string; held: string; refunded: string};
+  /** This month: sold on the site, commission, paid out, still to come. */
+  month?: {sold: string; commission: string; paid_out: string; to_come: string};
+  /** Where the money goes. */
+  account?: {bank: string; last4: string} | null;
   level: "confirmed" | "payments" | "verified";
   takes_payments: boolean;
 };

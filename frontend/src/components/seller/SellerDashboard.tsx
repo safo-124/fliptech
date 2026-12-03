@@ -73,6 +73,7 @@ import {
 } from "@/lib/seller-api";
 
 type Tab = "products" | "grow" | "orders" | "chats" | "bundles" | "quotes" | "enquiries" | "shop";
+const TABS: Tab[] = ["products", "grow", "orders", "chats", "bundles", "quotes", "enquiries", "shop"];
 type Area = {slug: string; name: string; id?: number};
 
 /**
@@ -97,8 +98,10 @@ export function SellerDashboard({areas}: {areas: Area[]}) {
     if (typeof window === "undefined") return "products";
     const query = new URL(window.location.href).searchParams;
     if (query.has("payment")) return "grow";
-    // A text about a new message links here with ?tab=chats.
-    return query.get("tab") === "chats" ? "chats" : "products";
+    // Texts link to a tab: ?tab=chats for a new message, ?tab=orders for
+    // an order, a problem or where the money is.
+    const wanted = query.get("tab");
+    return TABS.includes(wanted as Tab) ? (wanted as Tab) : "products";
   });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);

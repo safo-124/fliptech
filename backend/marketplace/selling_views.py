@@ -48,7 +48,7 @@ from core.media import public_url
 from core.network import canonical_client_ip, ratelimit_client_ip
 from courses import paystack
 
-from . import alerts, payouts, quotes
+from . import alerts, payout_notices, payouts, quotes
 from .models import (
     Order,
     OrderItem,
@@ -1402,12 +1402,19 @@ class OwnOrderView(APIView):
             order.delivered_at = timezone.now()
             order.save(update_fields=["stage", "delivered_at", "updated_at"])
             transaction.on_commit(lambda: alerts.handed_over(order))
+            # The seller: when the held money comes (payout_notices).
+            transaction.on_commit(lambda: payout_notices.held(order))
         return Response(OrderSerializer(order).data)
 
 
 class SellerPayoutsView(APIView):
     """Where the seller's money is: paid out, held (and when it is due), and
-    refunded, for their recent paid orders, with totals for each."""
+    refunded, for their recent paid orders, with totals for each.
+
+    Each row also says exactly where its money stands (`status`): held until
+    a date, waiting for the handover or for staff, on its way, paid, or
+    stuck (`failed`, with `fix`: "account" when the seller's own account is
+    the problem). Plus where the money goes and this month's sums."""
 
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated, IsActiveSeller]
@@ -1437,12 +1444,34 @@ class SellerPayoutsView(APIView):
                     due = None
                 elif order.delivered_at:
                     due = order.delivered_at + timedelta(days=settings.MARKETPLACE_RELEASE_DAYS)
+            if order.payout == Order.Payout.FAILED:
+                status_now = "failed"
+            elif order.payout == Order.Payout.SENDING:
+                status_now = "sending"
+            elif state == "paid_out":
+                status_now = "paid"
+            elif state == "refunded":
+                status_now = "refunded"
+            elif order.stage == Order.Stage.PROBLEM:
+                status_now = "problem"
+            elif order.stage == Order.Stage.NEW:
+                status_now = "handover"
+            else:
+                status_now = "held"
             rows.append(
                 {
                     "reference": order.reference,
                     "product": order.product_name,
+                    "quantity": order.quantity,
                     "paid_at": order.paid_at,
                     "yours": _pesewas(yours),
+                    "gross": _pesewas(yours + order.commission_pesewas),
+                    "commission": _pesewas(order.commission_pesewas),
+                    "status": status_now,
+                    "fix": "account"
+                    if status_now == "failed" and payout_notices.account_problem(order)
+                    else "",
+                    "released_at": order.released_at,
                     "state": state,
                     "stage": order.stage,
                     "due": due,
@@ -1457,10 +1486,31 @@ class SellerPayoutsView(APIView):
                     ),
                 }
             )
+        # This month: what sold on the site, Fliiptech's commission, what was
+        # paid out, and what is still to come (held, on its way or stuck).
+        start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        month = {"sold": 0, "commission": 0, "paid_out": 0, "to_come": 0}
+        for order in orders:
+            if order.paid_at and order.paid_at >= start and order.stage != Order.Stage.REFUNDED:
+                month["sold"] += order.online_share_pesewas + order.commission_pesewas
+                month["commission"] += order.commission_pesewas
+            if order.stage == Order.Stage.REFUNDED or order.payout == Order.Payout.REFUNDED:
+                continue
+            if order.payout == Order.Payout.RELEASED:
+                if order.released_at and order.released_at >= start:
+                    month["paid_out"] += order.online_share_pesewas
+            elif order.payout in (Order.Payout.HELD, Order.Payout.SENDING, Order.Payout.FAILED):
+                month["to_come"] += order.online_share_pesewas
         return Response(
             {
                 "results": rows,
                 "totals": {key: _pesewas(value) for key, value in totals.items()},
+                "month": {key: _pesewas(value) for key, value in month.items()},
+                "account": (
+                    {"bank": seller.payout_bank_name, "last4": seller.payout_account_last4}
+                    if seller.payout_account_last4
+                    else None
+                ),
                 "level": seller.level,
                 "takes_payments": seller.takes_payments,
             }
