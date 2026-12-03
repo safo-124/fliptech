@@ -294,9 +294,14 @@ def _thread(conversation, side, request):
             "product", "enquiry", "enquiry__programme", "enquiry__intake"
         ).prefetch_related("product__photos")
     )[-PAGE:]
+    from .chat_orders import cards
+
     return {
         **_summary(conversation, side, request),
         "messages": [_message(message, request) for message in messages],
+        # A shop chat's paid orders, shown as cards among the messages by
+        # their paid_at (chat_orders.py). Empty for a workshop chat.
+        "orders": cards(conversation, side, request),
     }
 
 
