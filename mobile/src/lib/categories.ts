@@ -1,4 +1,4 @@
-import { BrickWall, ChefHat, Cog, House, Laptop, Palette, Scissors } from "lucide-react-native";
+import { BrickWall, ChefHat, Cog, House, Laptop, Palette, Scissors, Sprout } from "lucide-react-native";
 
 import type { TradeCategory } from "./types";
 
@@ -15,6 +15,7 @@ const ICONS = {
   chef: ChefHat,
   laptop: Laptop,
   house: House,
+  sprout: Sprout,
 } as const;
 
 /** The icon for a category; the cog for one the app does not know yet. */

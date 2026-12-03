@@ -1,4 +1,4 @@
-import { BrickWall, ChefHat, Cog, House, Laptop, Palette, Scissors, type LucideIcon } from "lucide-react";
+import { BrickWall, ChefHat, Cog, House, Laptop, Palette, Scissors, Sprout, type LucideIcon } from "lucide-react";
 
 /**
  * A trade category's picture, by the icon staff chose for it
@@ -13,6 +13,7 @@ const ICONS: Record<string, LucideIcon> = {
   chef: ChefHat,
   laptop: Laptop,
   house: House,
+  sprout: Sprout,
 };
 
 export function CategoryIcon({ icon, className }: { icon: string; className?: string }) {

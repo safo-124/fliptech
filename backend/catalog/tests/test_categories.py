@@ -5,6 +5,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.urls import reverse
@@ -189,3 +190,58 @@ def test_a_search_for_a_category_word_finds_its_trades(client, tema, groups):
     assert body["understood"]["category"]["slug"] == "fashion-beauty-leather"
     assert [t["slug"] for t in body["trades"]] == ["tailoring"]
     assert [w["name"] for w in body["workshops"]["results"]] == ["Ama Sewing Room"]
+
+
+def _farming_migration():
+    import importlib
+
+    for slug, name, icon, _description, _synonyms in importlib.import_module(
+        "catalog.migrations.0008_place_trades_in_categories"
+    ).CATEGORIES:
+        TradeCategory.objects.get_or_create(
+            slug=slug, defaults={"name": name, "icon": icon, "display_order": 0}
+        )
+    move = importlib.import_module("catalog.migrations.0012_agriculture_category")
+    move.add(apps, None)
+    return move
+
+
+@pytest.mark.django_db
+@pytest.mark.farming_trades
+def test_agriculture_is_the_eighth_category_with_its_trades():
+    """catalog 0012: the category, its first trades, and Food processing
+    moved in from Hospitality; running it again changes nothing."""
+    # Some tests empty the database, migrations' rows included: run it here.
+    move = _farming_migration()
+    farming = TradeCategory.objects.get(slug="agriculture-agribusiness")
+    assert farming.name == "Agriculture, Agribusiness & Agro-Processing"
+    assert farming.icon == "sprout"
+    assert list(TradeCategory.objects.values_list("slug", flat=True))[-1] == farming.slug
+    assert {"poultry-farming", "fish-farming", "agro-processing", "beekeeping"} <= set(
+        farming.trades.values_list("slug", flat=True)
+    )
+
+    # Food processing, wherever it was: into the new category.
+    hospitality = TradeCategory.objects.get(slug="hospitality-culinary")
+    food = Trade.objects.update_or_create(
+        slug="food-processing", defaults={"name": "Food processing", "category": hospitality}
+    )[0]
+    # Staff placed Beekeeping somewhere else: left alone.
+    Trade.objects.filter(slug="beekeeping").update(category=hospitality)
+    move.add(apps, None)
+    move.add(apps, None)
+
+    food.refresh_from_db()
+    assert food.category == farming
+    assert Trade.objects.get(slug="beekeeping").category == hospitality
+    assert Trade.objects.filter(slug="crop-farming").count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.farming_trades
+def test_a_search_for_farming_finds_the_new_trades(tema):
+    _farming_migration()
+    assert understand("poultry in Tema").trade.slug == "poultry-farming"
+    assert understand("tilapia").trade.slug == "fish-farming"
+    farm = understand("agric classes")
+    assert farm.trade is None and farm.category.slug == "agriculture-agribusiness"
