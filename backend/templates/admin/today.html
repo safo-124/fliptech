@@ -1,0 +1,120 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% comment %}
+  Today: the back office's home page (core/today.py). What needs a person,
+  most urgent first, each line one button to exactly those records; four
+  numbers above; what happened lately beside it. The charts are on Reports.
+{% endcomment %}
+
+{% block bodyclass %}{{ block.super }} dashboard today{% endblock %}
+{% block content_title %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    body.today #content { width: auto; padding: 24px; max-width: 1280px; }
+    .td-head h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: var(--foreground, #171426); }
+    .td-head p { margin: 4px 0 18px; font-size: 13.5px; color: var(--muted-foreground, #57616f); }
+    .td-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .td-num { border: 1px solid var(--border, #e0dcd4); border-radius: 12px; padding: 12px 14px; background: var(--card, #fff); }
+    .td-num .k { font-size: 12.5px; color: var(--muted-foreground, #57616f); }
+    .td-num .v { font-size: 24px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .td-num .s { font-size: 12px; color: var(--muted-foreground, #57616f); margin-top: 2px; }
+    .td-cols { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .td-card { border: 1px solid var(--border, #e0dcd4); border-radius: 14px; padding: 14px 18px; background: var(--card, #fff); }
+    .td-card h2 { margin: 0; font-size: 16px; font-weight: 800; background: none; color: var(--foreground, #171426); padding: 0; text-transform: none; letter-spacing: 0; }
+    .td-card .sub { margin: 2px 0 6px; font-size: 12.5px; color: var(--muted-foreground, #57616f); }
+    .td-group { margin: 12px 0 0; font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted-foreground, #57616f); }
+    .td-line { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border, #e0dcd4); }
+    .td-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .td-dot.red { background: #d92d20; } .td-dot.amber { background: #e8a400; } .td-dot.blue { background: #581cb1; }
+    .td-what { flex: 1; min-width: 0; font-size: 14px; color: var(--foreground, #171426); }
+    .td-what small { display: block; margin-top: 1px; font-size: 12px; color: var(--muted-foreground, #57616f); }
+    .td-n { font-size: 16px; font-weight: 800; min-width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+    #content a.td-go, #content a.td-go:visited { flex-shrink: 0; font-size: 12.5px; font-weight: 700; color: #581cb1; background: #f2edff; border-radius: 8px; padding: 6px 11px; text-decoration: none; white-space: nowrap; }
+    #content a.td-go:hover { background: #e6dcff; }
+    .td-clear { margin: 12px 0 2px; font-size: 12.5px; color: #077045; }
+    .td-done { padding: 26px 0; text-align: center; font-size: 14px; color: #077045; }
+    .td-act { display: flex; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border, #e0dcd4); font-size: 13px; }
+    .td-act .when { margin-left: auto; white-space: nowrap; font-size: 11.5px; color: var(--muted-foreground, #57616f); }
+    .td-tag { flex-shrink: 0; align-self: flex-start; font-size: 10.5px; font-weight: 800; border-radius: 5px; padding: 1px 6px; background: var(--muted, #f3f0e9); color: var(--muted-foreground, #57616f); }
+    .td-warn { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #fef4df; font-size: 12.5px; color: #8d5e00; }
+    .td-more { display: inline-block; margin-top: 8px; font-size: 12.5px; font-weight: 700; }
+    @media (max-width: 960px) { .td-cols { grid-template-columns: 1fr; } }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <header class="td-head">
+    <h1>{{ today.greeting }}</h1>
+    <p>
+      {{ today.date|date:"l j F" }} ·
+      {% if today.total %}
+        {% blocktranslate count n=today.total %}{{ n }} thing needs a person today{% plural %}{{ n }} things need a person today{% endblocktranslate %}
+      {% else %}
+        {% translate 'Nothing needs a person right now' %}
+      {% endif %}
+    </p>
+  </header>
+
+  {% if today.numbers %}
+    <div class="td-nums">
+      {% for number in today.numbers %}
+        <div class="td-num">
+          <div class="k">{{ number.label }}</div>
+          <div class="v">{{ number.value }}</div>
+          <div class="s">{{ number.note }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="td-cols">
+    <section class="td-card" aria-labelledby="td-todo">
+      <h2 id="td-todo">{% translate 'To do' %}</h2>
+      <p class="sub">{% translate 'Most urgent first. Each button opens exactly those records.' %}</p>
+      {% for group in today.groups %}
+        <p class="td-group">{{ group.title }}</p>
+        {% for line in group.lines %}
+          <div class="td-line">
+            <span class="td-dot {{ line.tone }}" aria-hidden="true"></span>
+            <div class="td-what">{{ line.label }}{% if line.sub %}<small>{{ line.sub }}</small>{% endif %}</div>
+            <span class="td-n">{{ line.count }}</span>
+            <a class="td-go" href="{{ line.url }}">{{ line.button }}</a>
+          </div>
+        {% endfor %}
+      {% empty %}
+        <p class="td-done">✓ {% translate 'All clear. Nothing is waiting for you.' %}</p>
+      {% endfor %}
+      {% if today.clear %}
+        <p class="td-clear">✓ {% translate 'Nothing waiting for:' %} {{ today.clear|join:", "|lower }}.</p>
+      {% endif %}
+    </section>
+
+    <section class="td-card" aria-labelledby="td-lately">
+      <h2 id="td-lately">{% translate 'Lately' %}</h2>
+      <p class="sub">{% translate 'What happened in the last two weeks' %}</p>
+      {% for event in activity %}
+        <div class="td-act">
+          <span class="td-tag">{{ event.kind }}</span>
+          <div>{% if event.url %}<a href="{{ event.url }}">{{ event.what }}</a>{% else %}{{ event.what }}{% endif %}{% if event.who %} <span style="color: var(--muted-foreground, #57616f)">— {{ event.who }}</span>{% endif %}</div>
+          <span class="when">{{ event.at|timesince }}</span>
+        </div>
+      {% empty %}
+        <p class="sub">{% translate 'Nothing has happened in the last two weeks.' %}</p>
+      {% endfor %}
+      <a class="td-more" href="{% url 'admin:reports' %}">{% translate 'Reports and charts' %} ›</a>
+      {% if delivery and not delivery.all_live %}
+        <div class="td-warn">
+          <strong>{% translate 'Some messages are not being delivered.' %}</strong>
+          {% translate 'These are writing to the server log rather than sending:' %}
+          {% for channel in delivery.broken %}{{ channel.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+        </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

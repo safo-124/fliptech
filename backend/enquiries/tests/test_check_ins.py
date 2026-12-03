@@ -243,6 +243,8 @@ def test_the_sidebar_and_dashboard_show_whos_due(client, area, groups, django_us
     queues = {q["label"]: q for q in response.context["back_office"]["queues"]}
     assert queues["Check-ins due"]["count"] == 1
     assert queues["Check-ins due"]["url"] == reverse("admin:enquiries_monthlycheckin_due")
-    html = response.content.decode()
+    assert "Check-ins due" in response.content.decode()
+    # The month's summary card moved with the charts to Reports.
+    html = client.get(reverse("admin:reports")).content.decode()
     assert "Monthly check-in," in html
     assert "1 to ask" in html

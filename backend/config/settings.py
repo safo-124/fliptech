@@ -626,6 +626,10 @@ MARKETPLACE_VERIFICATION_PRICE = env.int("MARKETPLACE_VERIFICATION_PRICE", defau
 # seller, "Fliiptech holds your money until the buyer has it".
 MARKETPLACE_HOLD_PAYMENTS = env.bool("MARKETPLACE_HOLD_PAYMENTS", default=True)
 MARKETPLACE_RELEASE_DAYS = env.int("MARKETPLACE_RELEASE_DAYS", default=3)
+# Who is emailed at 05:00 when a seller's payout is stuck (marketplace
+# payout_notices.tell_staff): comma-separated. Empty: every active superuser
+# with an email address.
+STAFF_ALERT_EMAILS = env.list("STAFF_ALERT_EMAILS", default=[])
 # Hold payments for a seller's first this-many paid orders even with buyer
 # protection off: the risk is a new, unproven seller. 0 switches it off. Also
 # needs Paystack Transfers, like buyer protection.

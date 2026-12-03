@@ -15,7 +15,7 @@ import { cedis, shortDate } from "@/lib/format";
 import { photoUrl } from "@/lib/media";
 import { DirectPayBanner } from "@/components/market/DirectPayBanner";
 import { openOnSite } from "@/lib/open";
-import type { SellerProduct } from "@/lib/types";
+import type { SellerPayouts, SellerProduct } from "@/lib/types";
 import { colors, fonts, radius, space } from "@/theme/tokens";
 
 const LEVELS = [
@@ -23,6 +23,30 @@ const LEVELS = [
   { key: "payments", label: "Payments checked" },
   { key: "verified", label: "Verified maker" },
 ] as const;
+
+/** Where one order's money is, in a few words and a colour. */
+function payoutPill(row: SellerPayouts["results"][number]) {
+  const status = row.status ?? (row.state === "paid_out" ? "paid" : row.state);
+  const day = (value: string | null | undefined) => (value ? shortDate(value) : "");
+  switch (status) {
+    case "held":
+      return { label: row.due ? `Held until ${day(row.due)}` : WAITING[row.waiting_for] ?? "Held", bg: colors.brandSoft, fg: colors.brand };
+    case "handover":
+      return { label: "Waiting for you to hand it over", bg: colors.muted, fg: colors.mutedForeground };
+    case "problem":
+      return { label: "Waiting for staff", bg: colors.warnBg, fg: colors.warn };
+    case "sending":
+      return { label: "On its way", bg: colors.brandSoft, fg: colors.brand };
+    case "paid":
+      return { label: row.released_at ? `Paid ${day(row.released_at)}` : "Paid", bg: colors.visitBg, fg: colors.visit };
+    case "failed":
+      return row.fix === "account"
+        ? { label: "Check your payout account", bg: "#fdecea", fg: colors.destructive }
+        : { label: "Not sent yet: a delay on our side", bg: "#fdecea", fg: colors.destructive };
+    default:
+      return { label: "Refunded", bg: colors.muted, fg: colors.mutedForeground };
+  }
+}
 
 const WAITING: Record<string, string> = {
   handover: "Paid when you hand it over and the buyer confirms",
@@ -122,27 +146,40 @@ export default function SellerScreen() {
               <Tile label="Held" value={payouts.data.totals.held} color={colors.warn} />
               <Tile label="Refunded" value={payouts.data.totals.refunded} color={colors.mutedForeground} />
             </View>
-            {payouts.data.results.slice(0, 20).map((row) => (
-              <View key={row.reference} style={styles.row}>
-                <View style={{ flex: 1 }}>
-                  <Text variant="label" numberOfLines={1}>
-                    {row.product}
-                  </Text>
-                  <Text variant="small">
-                    {shortDate(row.paid_at)} ·{" "}
-                    {row.state === "held"
-                      ? row.due
-                        ? `Due ${shortDate(row.due)}`
-                        : WAITING[row.waiting_for] ?? "Held"
-                      : row.state === "paid_out"
-                        ? "Paid out"
-                        : "Refunded"}
-                  </Text>
+            <Text variant="small">
+              {payouts.data.account
+                ? `Paid into ${payouts.data.account.bank} ••${payouts.data.account.last4}`
+                : "No payout account yet"}
+            </Text>
+            {payouts.data.results.slice(0, 20).map((row) => {
+              const pill = payoutPill(row);
+              return (
+                <View key={row.reference} style={styles.row}>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="label" numberOfLines={1}>
+                      {row.product}
+                      {row.quantity && row.quantity > 1 ? ` ×${row.quantity}` : ""}
+                    </Text>
+                    <Text variant="small">
+                      {row.gross && row.commission
+                        ? `${cedis(row.gross)} less ${cedis(row.commission)} commission`
+                        : shortDate(row.paid_at)}
+                    </Text>
+                    <View style={[styles.pill, { backgroundColor: pill.bg }]}>
+                      <Text style={[styles.pillText, { color: pill.fg }]}>{pill.label}</Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.amount, row.state === "held" ? { color: colors.warn } : null]}>{cedis(row.yours)}</Text>
                 </View>
-                <Text style={[styles.amount, row.state === "held" ? { color: colors.warn } : null]}>{cedis(row.yours)}</Text>
-              </View>
-            ))}
+              );
+            })}
             {!payouts.data.results.length ? <Text variant="small">No paid orders yet.</Text> : null}
+            {payouts.data.month ? (
+              <Text variant="small">
+                This month: {cedis(payouts.data.month.sold)} sold · {cedis(payouts.data.month.commission)} commission ·{" "}
+                {cedis(payouts.data.month.paid_out)} paid out · {cedis(payouts.data.month.to_come)} to come
+              </Text>
+            ) : null}
           </>
         ) : null}
 
@@ -293,6 +330,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   amount: { fontFamily: fonts.bold, fontSize: 15, color: colors.foreground },
+  pill: { alignSelf: "flex-start", marginTop: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.sm },
+  pillText: { fontFamily: fonts.bold, fontSize: 11 },
   thumb: { width: 44, height: 44, borderRadius: 10, overflow: "hidden", backgroundColor: colors.muted },
   switch: { minWidth: 84, alignItems: "center", paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.visit },
   switchOff: { backgroundColor: colors.mutedForeground },

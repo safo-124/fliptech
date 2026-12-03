@@ -27,7 +27,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.urls import reverse
 
-CACHE_KEY = "back-office:sidebar:v7"
+CACHE_KEY = "back-office:sidebar:v8"
 CACHE_SECONDS = 60
 
 
@@ -83,7 +83,21 @@ def _snapshot():
     complaints_new = Complaint.objects.filter(status=Complaint.Status.NEW).count()
     videos_waiting = ProviderVideo.objects.needing_staff().count()
 
+    from marketplace.models import Order, PaymentStatus, ProductReport, SellerAccount
+
+    marketplace = {
+        "sellers": SellerAccount.objects.filter(
+            is_active=True, approval_status=SellerAccount.Approval.PENDING
+        ).count(),
+        "product_reports": ProductReport.objects.filter(state=ProductReport.State.OPEN).count(),
+        "order_problems": Order.objects.filter(stage=Order.Stage.PROBLEM).count(),
+        "payouts_stuck": Order.objects.filter(status=PaymentStatus.PAID, payout=Order.Payout.FAILED)
+        .exclude(stage=Order.Stage.REFUNDED)
+        .count(),
+    }
+
     return {
+        "marketplace": marketplace,
         "check_ins_due": check_ins_due,
         "complaints_new": complaints_new,
         "videos_waiting": videos_waiting,
@@ -278,7 +292,7 @@ def back_office(request):
 
     snapshot = cache.get_or_set(CACHE_KEY, _snapshot, CACHE_SECONDS)
 
-    return {
+    context = {
         "back_office": {
             "brand": settings.BRAND_NAME,
             **snapshot,
@@ -321,3 +335,35 @@ def back_office(request):
             ),
         }
     }
+    office = context["back_office"]
+    office["menu"] = _menu(request, office, snapshot)
+    return context
+
+
+def _menu(request, office, snapshot):
+    """The menu by job (core/back_office_menu.py), with the counts of work
+    waiting behind each item, taken from the queues this user was given."""
+    from core.back_office_menu import build
+
+    workshops = reverse("admin:providers_provider_changelist")
+
+    def total(queues, keep=lambda queue: True):
+        return sum(queue["count"] for queue in queues if keep(queue))
+
+    by_key = {queue["key"]: queue["count"] for queue in office["queues"]}
+    counts = {
+        "workshops": total(office["queues"], lambda queue: queue["url"].startswith(workshops)),
+        "trainers": total(office["trainer_queues"]),
+        "enquiries": total(office["enquiry_queues"]),
+        "catalog": total(office["catalog_queues"]),
+        "videos": by_key.get("videos_waiting", 0),
+        "complaints": by_key.get("complaints_new", 0),
+        **snapshot["marketplace"],
+    }
+    groups = build(request, counts)
+    # "All tables & settings" opens only on a table the menu does not have.
+    quiet = {reverse("admin:index"), reverse("admin:reports")}
+    office["menu_off_page"] = request.path not in quiet and not any(
+        item["active"] for group in groups for item in group["items"]
+    )
+    return groups

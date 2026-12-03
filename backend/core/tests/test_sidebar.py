@@ -243,16 +243,22 @@ def test_catalog_sidebar_links_follow_model_permissions(client, area, django_use
 
 @pytest.mark.django_db
 def test_current_catalog_queue_is_visibly_selected(client, area, boss):
+    """On a catalog queue, the menu's "Courses & intakes" is the page you are on."""
     provider = make(area, "published-one", Provider.Status.PUBLISHED)
     trade = Trade.objects.create(name="Tailoring", slug="tailoring")
     make_programme(provider, trade, "Dressmaking")
 
     url = reverse("admin:catalog_programme_changelist") + "?queue=active_no_future_intake"
-    content = client.get(url).content.decode()
+    response = client.get(url)
 
-    assert 'class="sb-item sb-queue sb-queue--catalog is-active"' in content
-    assert 'id="sb-catalog-queues-label"' in content
-    assert "Catalog readiness" in content
+    [item] = [
+        item
+        for group in response.context["back_office"]["menu"]
+        for item in group["items"]
+        if item["label"] == "Courses & intakes"
+    ]
+    assert item["active"] is True and item["count"] == 1
+    assert 'class="sb-item sb-job is-active"' in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -338,7 +344,7 @@ def test_current_queue_and_model_are_visibly_selected(client, area, boss):
     url = reverse("admin:providers_provider_changelist") + "?queue=awaiting_approval"
     content = client.get(url).content.decode()
 
-    assert 'class="sb-item sb-queue is-active"' in content
+    assert 'class="sb-item sb-job is-active"' in content  # Workshops, in the menu.
     assert 'class="sb-app-model model-provider is-active"' in content
     assert 'aria-current="page"' in content
 

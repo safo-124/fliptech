@@ -286,7 +286,7 @@ def test_trainee_admin_pages_render(client, django_user_model, trainee):
     assert b"Erase data" in change.content
     assert client.get(reverse("admin:trainees_traineeaccount_add")).status_code == 403
     assert client.get(reverse("admin:index")).status_code == 200
-    assert b"Trainee accounts" in client.get(reverse("admin:index")).content
+    assert b"Trainee accounts" in client.get(reverse("admin:reports")).content
 
 
 @pytest.mark.django_db

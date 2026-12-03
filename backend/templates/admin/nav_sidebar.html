@@ -72,29 +72,24 @@
     <div class="sb-group sb-primary-nav" data-nav-search-group>
       <a class="sb-item sb-dashboard{% if request.path == admin_index_url %} is-active{% endif %}"
          href="{{ admin_index_url }}"
-         data-nav-search-item data-nav-search-text="{% translate 'Overview dashboard' %}"
+         data-nav-search-item data-nav-search-text="{% translate 'Today to do home' %}"
          {% if request.path == admin_index_url %}aria-current="page"{% endif %}>
         <svg class="sb-item-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-          <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+          <path d="M9 11l3 3 8-8"></path>
+          <path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"></path>
         </svg>
-        <span class="sb-item-text">{% translate 'Overview' %}</span>
+        <span class="sb-item-text">{% translate 'Today' %}</span>
       </a>
-      {% if perms.marketplace.view_order or perms.courses.view_coursepurchase %}
-        {% url 'admin:money' as money_url %}
-        <a class="sb-item sb-dashboard{% if request.path == money_url %} is-active{% endif %}"
-           href="{{ money_url }}"
-           data-nav-search-item data-nav-search-text="{% translate 'Money payments' %}"
-           {% if request.path == money_url %}aria-current="page"{% endif %}>
-          <svg class="sb-item-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="2" y="6" width="20" height="12" rx="2"></rect>
-            <circle cx="12" cy="12" r="2.5"></circle>
-          </svg>
-          <span class="sb-item-text">{% translate 'Money' %}</span>
-        </a>
-      {% endif %}
+      {% url 'admin:reports' as reports_url %}
+      <a class="sb-item sb-dashboard{% if request.path == reports_url %} is-active{% endif %}"
+         href="{{ reports_url }}"
+         data-nav-search-item data-nav-search-text="{% translate 'Reports charts overview' %}"
+         {% if request.path == reports_url %}aria-current="page"{% endif %}>
+        <svg class="sb-item-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
+        </svg>
+        <span class="sb-item-text">{% translate 'Reports' %}</span>
+      </a>
     </div>
 
     {% if back_office %}
@@ -129,111 +124,43 @@
           </ul>
         </details>
       {% endif %}
-      {% if back_office.trainer_queues %}
-        <details class="sb-group" open data-sb-group aria-labelledby="sb-trainer-queues-label" data-nav-search-group>
-          <summary class="sb-group-label" id="sb-trainer-queues-label">
-            <span>{% translate 'Sign-ups' %}</span>
-            <span class="sb-label-count">{{ back_office.trainer_queues|length }}</span>
+      {% comment %}
+        The menu by job (core/back_office_menu.py): the tables staff use day to
+        day, in plain words, with a count where work is waiting. The work
+        itself is listed on the Today page.
+      {% endcomment %}
+      {% for group in back_office.menu %}
+        <details class="sb-group sb-job-group" open data-sb-group aria-labelledby="sb-job-{{ forloop.counter }}" data-nav-search-group>
+          <summary class="sb-group-label" id="sb-job-{{ forloop.counter }}">
+            <span>{{ group.title }}</span>
             <svg class="sb-group-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
           </summary>
           <ul class="sb-menu">
-            {% for queue in back_office.trainer_queues %}
-              <li data-nav-search-item data-nav-search-text="{{ queue.label }}">
-                <a class="sb-item sb-queue{% if queue.model_url in request.path and request.GET.approval_status__exact == 'pending' %} is-active{% endif %}"
-                   href="{{ queue.url }}"
-                   {% if queue.model_url in request.path and request.GET.approval_status__exact == 'pending' %}aria-current="page"{% endif %}>
-                  <span class="sb-queue-dot" aria-hidden="true"></span>
-                  <span class="sb-item-text">{{ queue.label }}</span>
-                  <span class="sb-count" aria-label="{% blocktranslate with count=queue.count %}{{ count }} items{% endblocktranslate %}">{{ queue.count }}</span>
+            {% for item in group.items %}
+              <li data-nav-search-item data-nav-search-text="{{ group.title }} {{ item.label }}">
+                <a class="sb-item sb-job{% if item.active %} is-active{% endif %}"
+                   href="{{ item.url }}"
+                   {% if item.active %}aria-current="page"{% endif %}>
+                  <span class="sb-item-text">{{ item.label }}</span>
+                  {% if item.count %}
+                    <span class="sb-count sb-count--work" aria-label="{% blocktranslate with count=item.count %}{{ count }} waiting{% endblocktranslate %}">{{ item.count }}</span>
+                  {% endif %}
                 </a>
               </li>
             {% endfor %}
           </ul>
         </details>
-      {% endif %}
-
-      <details class="sb-group" open data-sb-group aria-labelledby="sb-queues-label" data-nav-search-group>
-        <summary class="sb-group-label" id="sb-queues-label">
-          <span>{% translate 'Needs attention' %}</span>
-          {% if back_office.queues %}
-            <span class="sb-label-count">{{ back_office.queues|length }}</span>
-          {% endif %}
-          <svg class="sb-group-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-        </summary>
-        {% if back_office.queues %}
-          <ul class="sb-menu">
-            {% for queue in back_office.queues %}
-              <li data-nav-search-item data-nav-search-text="{{ queue.label }}">
-                <a class="sb-item sb-queue{% if request.GET.queue == queue.key %} is-active{% endif %}"
-                   href="{{ queue.url }}"
-                   {% if request.GET.queue == queue.key %}aria-current="page"{% endif %}>
-                  <span class="sb-queue-dot" aria-hidden="true"></span>
-                  <span class="sb-item-text">{{ queue.label }}</span>
-                  <span class="sb-count" aria-label="{% blocktranslate with count=queue.count %}{{ count }} items{% endblocktranslate %}">{{ queue.count }}</span>
-                </a>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <div class="sb-clear">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m5 12 4 4L19 6"></path>
-            </svg>
-            <span>{% translate 'Nothing waiting' %}</span>
-          </div>
-        {% endif %}
-      </details>
-
-      {% if back_office.enquiry_queues %}
-        <details class="sb-group" open data-sb-group aria-labelledby="sb-enquiry-queues-label" data-nav-search-group>
-          <summary class="sb-group-label" id="sb-enquiry-queues-label">
-            <span>{% translate 'Enquiry follow-up' %}</span>
-            <span class="sb-label-count">{{ back_office.enquiry_queues|length }}</span>
-            <svg class="sb-group-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-          </summary>
-          <ul class="sb-menu">
-            {% for queue in back_office.enquiry_queues %}
-              <li data-nav-search-item data-nav-search-text="{{ queue.label }}">
-                <a class="sb-item sb-queue sb-queue--enquiry{% if queue.model_url in request.path and request.GET.queue == queue.key %} is-active{% endif %}"
-                   href="{{ queue.url }}"
-                   {% if queue.model_url in request.path and request.GET.queue == queue.key %}aria-current="page"{% endif %}>
-                  <span class="sb-queue-dot" aria-hidden="true"></span>
-                  <span class="sb-item-text">{{ queue.label }}</span>
-                  <span class="sb-count" aria-label="{% blocktranslate with count=queue.count %}{{ count }} items{% endblocktranslate %}">{{ queue.count }}</span>
-                </a>
-              </li>
-            {% endfor %}
-          </ul>
-        </details>
-      {% endif %}
-
-      {% if back_office.catalog_queues %}
-        <details class="sb-group" open data-sb-group aria-labelledby="sb-catalog-queues-label" data-nav-search-group>
-          <summary class="sb-group-label" id="sb-catalog-queues-label">
-            <span>{% translate 'Catalog readiness' %}</span>
-            <span class="sb-label-count">{{ back_office.catalog_queues|length }}</span>
-            <svg class="sb-group-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-          </summary>
-          <ul class="sb-menu">
-            {% for queue in back_office.catalog_queues %}
-              <li data-nav-search-item data-nav-search-text="{{ queue.label }}">
-                <a class="sb-item sb-queue sb-queue--catalog{% if queue.model_url in request.path and request.GET.queue == queue.key %} is-active{% endif %}"
-                   href="{{ queue.url }}"
-                   {% if queue.model_url in request.path and request.GET.queue == queue.key %}aria-current="page"{% endif %}>
-                  <span class="sb-queue-dot" aria-hidden="true"></span>
-                  <span class="sb-item-text">{{ queue.label }}</span>
-                  <span class="sb-count" aria-label="{% blocktranslate with count=queue.count %}{{ count }} items{% endblocktranslate %}">{{ queue.count }}</span>
-                </a>
-              </li>
-            {% endfor %}
-          </ul>
-        </details>
-      {% endif %}
+      {% endfor %}
     {% endif %}
 
-    <details class="sb-group sb-nav" open data-sb-group aria-labelledby="sb-navigation-label" data-nav-search-group>
+    {% comment %}
+      Every table this person may open, as Django groups them: the rarely
+      touched and the technical. Closed unless the page open is one of them
+      and not already in the menu above.
+    {% endcomment %}
+    <details class="sb-group sb-nav"{% if back_office.menu_off_page %} open{% endif %} data-sb-group aria-labelledby="sb-navigation-label" data-nav-search-group>
       <summary class="sb-group-label" id="sb-navigation-label">
-        <span>{% translate 'Workspace' %}</span>
+        <span>{% translate 'All tables & settings' %}</span>
         <svg class="sb-group-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
       </summary>
 
@@ -242,7 +169,7 @@
           {% for app in available_apps %}
             <details class="sb-app app-{{ app.app_label }}{% if app.app_url in request.path|urlencode %} is-current{% endif %}"
                      data-sidebar-app="{{ app.app_label }}"
-                     {% if app.app_label == 'providers' or app.app_url in request.path|urlencode %}open{% endif %}>
+                     {% if app.app_url in request.path|urlencode %}open{% endif %}>
               <summary class="sb-app-trigger" data-nav-search-label="{{ app.name }}">
                 <svg class="sb-app-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6H10l2 2h6.5A1.5 1.5 0 0 1 20 9.5v8A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"></path>

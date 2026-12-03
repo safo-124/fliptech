@@ -75,6 +75,8 @@ class SkillsHubAdminSite(AdminSite):
 
         return [
             path("money/", self.admin_view(self.money_view), name="money"),
+            path("payouts/", self.admin_view(self.payouts_view), name="payouts"),
+            path("reports/", self.admin_view(self.reports_view), name="reports"),
             *super().get_urls(),
         ]
 
@@ -112,18 +114,71 @@ class SkillsHubAdminSite(AdminSite):
         }
         return TemplateResponse(request, "admin/money.html", context)
 
+    def payouts_view(self, request):
+        """Sellers' held money and where it is: stuck, held, problems, paid
+        (core/payouts_page.py). A POST tries a stuck payout again now."""
+        from django.contrib import messages
+        from django.core.exceptions import PermissionDenied
+        from django.http import HttpResponseRedirect
+        from django.template.response import TemplateResponse
+
+        from . import payouts_page
+
+        if not request.user.has_perm("marketplace.view_order"):
+            raise PermissionDenied
+        if request.method == "POST":
+            if not request.user.has_perm("marketplace.change_order"):
+                raise PermissionDenied
+            level, text = payouts_page.try_again(request.POST.get("order"))
+            getattr(messages, level)(request, text)
+            return HttpResponseRedirect(request.get_full_path())
+        context = {
+            **self.each_context(request),
+            "title": "Payouts",
+            "page": payouts_page.summary(request.GET.get("tab", "stuck")),
+            "may_retry": request.user.has_perm("marketplace.change_order"),
+        }
+        return TemplateResponse(request, "admin/payouts.html", context)
+
     def index(self, request, extra_context=None):
+        """Today: what needs a person, most urgent first (core/today.py).
+        The charts that were here are on the Reports page."""
+        from django.template.response import TemplateResponse
+
+        from core import activity, delivery, today
+        from core.context_processors import back_office
+
+        office = back_office(request).get("back_office", {})
+        context = {
+            **self.each_context(request),
+            **(extra_context or {}),
+            "title": "Today",
+            "today": today.build(request, office),
+            "delivery": delivery.status(),
+            "activity": activity.recent(request.user)[:8],
+        }
+        request.current_app = self.name
+        return TemplateResponse(request, "admin/today.html", context)
+
+    def reports_view(self, request):
+        """The reading matter that used to be the home page: pipeline,
+        demand, coverage, people and outcomes (build_panel), unchanged."""
+        from django.template.response import TemplateResponse
+
         from core import activity, delivery
 
         context = {
-            **(extra_context or {}),
+            **self.each_context(request),
+            "title": "Reports",
+            "app_list": self.get_app_list(request),
             "panel": self.build_panel(request),
             # What is reaching anyone, first: the response rate two cards down
             # means nothing for any channel that is not actually delivering.
             "delivery": delivery.status(),
             "activity": activity.recent(request.user),
         }
-        return super().index(request, extra_context=context)
+        request.current_app = self.name
+        return TemplateResponse(request, self.index_template, context)
 
     # -- helpers -----------------------------------------------------------
 

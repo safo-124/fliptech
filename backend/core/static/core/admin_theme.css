@@ -1484,3 +1484,12 @@ body.sb-drawer-open { overflow: hidden; }
   margin: 14px 0 0;
   font-size: 12px;
 }
+
+/* The menu by job (core/back_office_menu.py): a count where work is waiting,
+   in the brand pink so it reads as "something to do", as on the Today page. */
+.sb-count.sb-count--work,
+.sb-item:hover .sb-count.sb-count--work,
+.sb-item.is-active .sb-count.sb-count--work {
+  background: #f072b3;
+  color: #fff;
+}

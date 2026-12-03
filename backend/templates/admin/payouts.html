@@ -1,0 +1,103 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% comment %}
+  Payouts: sellers' held money and where it is (core/payouts_page.py).
+{% endcomment %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .po-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .po-tabs a {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--hairline-color, #e5e0d8);
+      text-decoration: none; font-size: 13px; color: var(--body-fg);
+    }
+    .po-tabs a.on, .po-tabs a.on:visited { background: var(--primary, #4b1fa8); border-color: var(--primary, #4b1fa8); color: #fff !important; }
+    .po-table { width: 100%; }
+    .po-table td { vertical-align: top; }
+    .po-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .po-quiet { color: var(--body-quiet-color); font-size: 12px; }
+    .po-tag { display: inline-block; font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 2px 9px; }
+    .po-tag.good { background: #e3f4ea; color: #19733f; }
+    .po-tag.warn { background: #fdf1d6; color: #8a5a00; }
+    .po-tag.bad { background: #fdecea; color: #b42318; }
+    .po-tag.info { background: #e8f1fd; color: #1d5fb8; }
+    .po-tag.quiet { background: #f3f0e9; color: #57616f; }
+    .po-note { font-size: 12.5px; color: var(--body-quiet-color); margin-top: 10px; max-width: 70ch; }
+    .po-empty { padding: 24px; text-align: center; color: var(--body-quiet-color); }
+  </style>
+{% endblock %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+    &rsaquo; <a href="{% url 'admin:money' %}">{% translate 'Money' %}</a>
+    &rsaquo; {% translate 'Payouts' %}
+  </div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <nav class="po-tabs" aria-label="{% translate 'Which payouts' %}">
+    {% for item in page.tabs %}
+      <a href="?tab={{ item.key }}" class="{% if item.key == page.tab %}on{% endif %}">
+        {% if item.key == "stuck" %}{% translate 'Stuck' %}{% elif item.key == "held" %}{% translate 'Held' %}{% elif item.key == "problem" %}{% translate 'Problem reported' %}{% else %}{% translate 'Paid (30 days)' %}{% endif %}
+        · {{ item.count }}
+      </a>
+    {% endfor %}
+  </nav>
+
+  {% if page.rows %}
+    <table class="po-table">
+      <thead>
+        <tr>
+          <th>{% translate 'Seller' %}</th>
+          <th>{% translate 'Order' %}</th>
+          <th class="num">{% translate 'Amount' %}</th>
+          <th>{% translate 'Status' %}</th>
+          {% if page.tab == "stuck" and may_retry %}<th></th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in page.rows %}
+          <tr>
+            <td>{{ row.seller }}<br><span class="po-quiet">{{ row.account }}</span></td>
+            <td><a href="{{ row.url }}">{{ row.reference }}</a></td>
+            <td class="num">{{ row.amount }}</td>
+            <td>
+              <span class="po-tag {{ row.tone }}">{{ row.state }}</span>
+              {% if page.tab == "stuck" and row.note %}
+                <br><span class="po-quiet">{{ row.note }}{% if row.seller_side %} · {% translate 'seller told to check their account' %}{% endif %}</span>
+              {% endif %}
+            </td>
+            {% if page.tab == "stuck" and may_retry %}
+              <td>
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="order" value="{{ row.id }}">
+                  <input type="submit" class="default" value="{% translate 'Try again' %}">
+                </form>
+              </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="po-empty">
+      {% if page.tab == "stuck" %}{% translate 'Nothing stuck. Every payout that was due has gone out.' %}{% else %}{% translate 'Nothing here.' %}{% endif %}
+    </p>
+  {% endif %}
+
+  <p class="po-note">
+    {% if page.tab == "stuck" %}
+      {% translate 'The daily job tries each stuck payout again every morning and emails staff about any still stuck. Try again sends one now.' %}
+    {% elif page.tab == "held" %}
+      {% blocktranslate with days=page.release_days %}Held money goes to the seller when the buyer confirms, or {{ days }} days after handover with no problem reported.{% endblocktranslate %}
+    {% elif page.tab == "problem" %}
+      {% translate 'Open the order to release the money to the seller or refund the buyer.' %}
+    {% endif %}
+  </p>
+</div>
+{% endblock %}
