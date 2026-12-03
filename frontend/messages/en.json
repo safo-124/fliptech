@@ -607,7 +607,7 @@
     "forProviders": "For providers",
     "trainerSignIn": "Trainer sign-in",
     "about": "About",
-    "copyright": "© {year} {brand} Skills Hub. All rights reserved.",
+    "copyright": "© {year} {brand} Skills Hub · A platform developed by {brand} Engineering Solutions. All rights reserved.",
     "marketTerms": "Marketplace terms",
     "returns": "Returns and refunds"
   },

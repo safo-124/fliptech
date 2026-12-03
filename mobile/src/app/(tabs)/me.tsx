@@ -265,6 +265,10 @@ export default function MeScreen() {
       <Text variant="small" style={styles.version}>
         Fliiptech {Constants.expoConfig?.version ?? ""}
       </Text>
+      <Text variant="small" style={styles.maker}>
+        © {new Date().getFullYear()} Fliiptech Skills Hub · A platform developed by Fliiptech Engineering Solutions. All rights
+        reserved.
+      </Text>
     </Screen>
   );
 }
@@ -339,4 +343,5 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.foreground },
   version: { textAlign: "center", marginTop: space.xl },
+  maker: { textAlign: "center", marginTop: space.xs, paddingHorizontal: space.xl },
 });
