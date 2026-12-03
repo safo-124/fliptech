@@ -60,7 +60,8 @@ def panel_for(client, django_user_model, username="boss", superuser=True):
         user.is_staff = True
         user.save()
     client.force_login(user)
-    response = client.get(reverse("admin:index"))
+    # The panel is the Reports page now; the home page is Today.
+    response = client.get(reverse("admin:reports"))
     return response, response.context["panel"]
 
 

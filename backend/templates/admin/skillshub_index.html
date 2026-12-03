@@ -365,8 +365,8 @@
     <div class="sh-hero-copy">
       {% now "G" as hour %}
       <p class="sh-hello">{% if hour|add:0 < 12 %}Good morning{% elif hour|add:0 < 17 %}Good afternoon{% else %}Good evening{% endif %}, {% firstof user.get_short_name user.get_username %} · {% now "l j F" %}</p>
-      <h1>Overview</h1>
-      <p class="sh-lede">Onboarding, verification and moderation for {{ panel.pipeline.published }} published provider{{ panel.pipeline.published|pluralize }}.</p>
+      <h1>Reports</h1>
+      <p class="sh-lede">How things are going: onboarding, verification and moderation for {{ panel.pipeline.published }} published provider{{ panel.pipeline.published|pluralize }}.</p>
     </div>
     {# Only the places this person may open: a link to a 403 is worse than none. #}
     <nav class="sh-hero-links" aria-label="Start here">

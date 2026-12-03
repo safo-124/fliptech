@@ -166,7 +166,7 @@ def test_the_dashboard_counts_the_marketplace(client, boss, seller, area, django
     seller.save(update_fields=["approval_status"])
     Product.objects.create(seller=seller, name="Live", slug="live", status=Product.Status.PUBLISHED)
 
-    response = client.get(reverse("admin:index"))
+    response = client.get(reverse("admin:reports"))
 
     assert response.status_code == 200
     panel = response.context["panel"]["marketplace"]
@@ -187,7 +187,7 @@ def test_the_dashboard_separates_published_from_actually_visible(client, boss, s
         seller=seller, name="Hidden", slug="hidden", status=Product.Status.PUBLISHED
     )
 
-    panel = client.get(reverse("admin:index")).context["panel"]["marketplace"]
+    panel = client.get(reverse("admin:reports")).context["panel"]["marketplace"]
 
     assert panel["live"] == 0
     assert panel["hidden_by_seller"] == 1
