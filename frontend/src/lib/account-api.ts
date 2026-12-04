@@ -288,6 +288,8 @@ export type ChatOrder = {
   to: {bank: string; last4: string} | null;
   can: {received: boolean; problem: boolean; handover: boolean};
   balance_due: boolean;
+  /** Buyer protection the buyer paid on top of the seller's prices. */
+  buyer_fee?: string;
   yours?: string;
   commission?: string;
 };

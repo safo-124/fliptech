@@ -18,6 +18,7 @@ import hashlib
 import secrets
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
@@ -36,6 +37,7 @@ from accounts.auth import own_customer_account
 from core.media import public_url
 from courses import paystack
 
+from .fees import shown_price
 from .models import Basket, BasketLine, Order, Product, SellerAccount
 from .rules import delivers, deposit_percent
 
@@ -188,7 +190,10 @@ def _line_payload(line, available, takes_payments, request):
         and unit is not None
         and line.price_snapshot != unit
     ):
-        changed = {"from": _money(line.price_snapshot), "to": _money(unit)}
+        changed = {
+            "from": _money(shown_price(line.price_snapshot, seller)),
+            "to": _money(shown_price(unit, seller)),
+        }
     return {
         "id": line.pk,
         "product": product.pk,
@@ -196,7 +201,8 @@ def _line_payload(line, available, takes_payments, request):
         "option_label": line.option.label if line.option else "",
         "name": product.name,
         "photo": public_url(first.image.url, request) if first and first.image else None,
-        "unit_price": _money(unit),
+        # As the buyer sees it: with buyer protection where they pay it.
+        "unit_price": _money(shown_price(unit, seller)),
         "quantity": line.quantity,
         "max_quantity": max(1, most_of(product)),
         # "Only N left", when the seller counts stock and few remain.
@@ -223,6 +229,9 @@ def _priced_totals(seller, items, fulfilment, request):
         "subtotal": _pesewas(priced["subtotal"]),
         "discount": _pesewas(priced["discount"]),
         "delivery": _pesewas(priced["delivery"]),
+        # Buyer protection on top of the sellers' prices (fees.py).
+        "fee": _pesewas(priced.get("fee", 0)),
+        "fee_percent": settings.MARKETPLACE_COMMISSION_PERCENT if priced.get("fee") else None,
         "total": _pesewas(priced["total"]),
         "pay_now": _pesewas(priced["pay_now"]),
         "balance": _pesewas(priced["balance"]),
@@ -243,6 +252,7 @@ def _direct_totals(seller, lines, fulfilment):
         "subtotal": _money(subtotal),
         "discount": "0.00",
         "delivery": _money(delivery),
+        "fee": "0.00",
         "total": _money(subtotal + delivery),
         "pay_now": "0.00",
         "balance": _money(subtotal + delivery),

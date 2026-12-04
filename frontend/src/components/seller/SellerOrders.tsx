@@ -153,7 +153,9 @@ export function SellerOrdersTab() {
           <div>
             <CardTitle>{t("payoutTitle")}</CardTitle>
             <CardDescription className="mt-1">
-              {payout.protected
+              {payout.protected && payout.fee_payer === "buyer"
+                ? t("payoutLeadBuyer", { percent: payout.commission_percent, days: payout.release_days })
+                : payout.protected
                 ? t("payoutLeadProtected", { percent: payout.commission_percent, days: payout.release_days })
                 : t("payoutLead", { percent: payout.commission_percent })}
             </CardDescription>
@@ -225,11 +227,17 @@ export function SellerOrdersTab() {
                         ))}
                       </ul>
                       <p className="text-xs text-[var(--color-muted-foreground)]">
-                        {t("orderMeta", {
-                          total: formatCedis(order.amount),
-                          share: formatCedis(order.commission),
-                          reference: order.reference,
-                        })}
+                        {Number(order.buyer_fee ?? 0) > 0
+                          ? t("orderMetaBuyer", {
+                              total: formatCedis(order.amount),
+                              fee: formatCedis(order.buyer_fee ?? "0"),
+                              reference: order.reference,
+                            })
+                          : t("orderMeta", {
+                              total: formatCedis(order.amount),
+                              share: formatCedis(order.commission),
+                              reference: order.reference,
+                            })}
                       </p>
                     </div>
                     {order.plan === "direct" ? (
@@ -528,12 +536,18 @@ function PayoutsSummary() {
         ) : null}
         {data.month ? (
           <p className="mt-3 text-xs text-[var(--color-muted-foreground)]">
-            {t("payoutsMonth", {
-              sold: formatCedis(data.month.sold),
-              commission: formatCedis(data.month.commission),
-              paidOut: formatCedis(data.month.paid_out),
-              toCome: formatCedis(data.month.to_come),
-            })}
+            {Number(data.month.commission) > 0
+              ? t("payoutsMonth", {
+                  sold: formatCedis(data.month.sold),
+                  commission: formatCedis(data.month.commission),
+                  paidOut: formatCedis(data.month.paid_out),
+                  toCome: formatCedis(data.month.to_come),
+                })
+              : t("payoutsMonthNoCommission", {
+                  sold: formatCedis(data.month.sold),
+                  paidOut: formatCedis(data.month.paid_out),
+                  toCome: formatCedis(data.month.to_come),
+                })}
           </p>
         ) : null}
       </CardContent>
@@ -568,9 +582,13 @@ function PayoutRow({ row }: { row: SellerPayouts["results"][number] }) {
           <span className="font-semibold">{row.reference.toUpperCase()}</span> · {row.product}
           {row.quantity && row.quantity > 1 ? ` ×${row.quantity}` : ""}
         </p>
-        {row.gross && row.commission ? (
+        {row.gross && row.commission && Number(row.commission) > 0 ? (
           <p className="text-xs text-[var(--color-muted-foreground)]">
             {t("payoutsLess", { gross: formatCedis(row.gross), commission: formatCedis(row.commission) })}
+          </p>
+        ) : Number(row.buyer_fee ?? 0) > 0 ? (
+          <p className="text-xs text-[var(--color-muted-foreground)]">
+            {t("payoutsBuyerFee", { fee: formatCedis(row.buyer_fee ?? "0") })}
           </p>
         ) : null}
       </div>

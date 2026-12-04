@@ -45,6 +45,8 @@ export type BasketTotals = {
   subtotal: string;
   discount: string;
   delivery: string;
+  /** Buyer protection on top of the sellers' prices. */
+  fee?: string;
   total: string;
   pay_now: string;
   balance: string;

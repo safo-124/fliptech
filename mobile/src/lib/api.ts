@@ -291,7 +291,8 @@ export const api = {
   createSellerProduct: (body: QuickItemInput) => postJson<CreatedProduct>("/api/seller/products/", body),
   removePendingPhoto: (id: number) => request<void>("DELETE", `/api/seller/photos/${id}/`),
   /** The shop, for its workshop's trade (the new item's default). */
-  sellerAccount: () => getJson<{ workshop: { trade_id: number | null } | null }>("/api/seller/account/"),
+  sellerAccount: () =>
+    getJson<{ workshop: { trade_id: number | null } | null; buyer_fee_percent?: number | null }>("/api/seller/account/"),
   sellerId: () => getJson<{ status: string; status_label: string; level: string; takes_payments: boolean; note: string }>("/api/seller/id/"),
   courseTools: (area: string, slug: string, course?: string) =>
     getJson<{ chosen: boolean; tools: string[]; products: ProductCard[] }>(`/api/courses/${area}/${slug}/tools/${courseQuery(course)}`),

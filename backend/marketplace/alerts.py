@@ -16,6 +16,7 @@ from django.utils import timezone
 from appsupport.notify import notify
 from core.sms import send_sms
 
+from .fees import shown_price
 from .models import Product, ShopFollow, StockAlert
 
 logger = logging.getLogger(__name__)
@@ -197,7 +198,7 @@ def tell_price_drops(now=None):
     now = now or timezone.now()
     drops = {}
     for saved in (
-        SavedProduct.objects.select_related("account", "product")
+        SavedProduct.objects.select_related("account", "product", "product__seller")
         .filter(
             account__is_active=True, price_seen__isnull=False, product__price__lt=F("price_seen")
         )
@@ -207,7 +208,8 @@ def tell_price_drops(now=None):
     told = 0
     for account, rows in drops.items():
         names = ", ".join(
-            f"{row.product.name} (now GH₵{row.product.price:.0f})" for row in rows[:3]
+            f"{row.product.name} (now GH₵{shown_price(row.product.price, row.product.seller):.0f})"
+            for row in rows[:3]
         )
         more = f" and {len(rows) - 3} more" if len(rows) > 3 else ""
         _text(

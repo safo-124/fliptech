@@ -133,6 +133,9 @@ export default function OrderScreen() {
                 {item.option_label ? ` (${item.option_label})` : ""}
               </Text>
             ))}
+            {Number(data.buyer_fee ?? 0) > 0 ? (
+              <Text variant="small">Includes {cedis(data.buyer_fee ?? "0")} buyer protection</Text>
+            ) : null}
             <Text style={styles.total}>{cedis(data.amount)}</Text>
             {data.plan === "collect" ? (
               <Text variant="small">
@@ -316,6 +319,7 @@ function shareReceipt(order: Order) {
     `Seller: ${order.seller_name}${order.seller_phone ? ` (${order.seller_phone})` : ""}`,
     "",
     ...order.items.map((item) => `${item.quantity} x ${item.product_name}${item.option_label ? ` (${item.option_label})` : ""}  ${cedis(item.unit_price)}`),
+    Number(order.buyer_fee ?? 0) ? `Buyer protection  ${cedis(order.buyer_fee ?? "0")}` : "",
     Number(order.delivery) ? `Delivery  ${cedis(order.delivery)}` : "",
     Number(order.discount) ? `Discount  -${cedis(order.discount)}` : "",
     `Total  ${cedis(order.amount)}`,

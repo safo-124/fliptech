@@ -117,6 +117,11 @@ function SellerGroup({ group }: { group: BasketGroup }) {
               <span className="tabular-nums">{formatCedis(totals.pay_now)}</span>
             </div>
           ) : null}
+          {group.takes_payments && totals && Number(totals.fee ?? 0) > 0 ? (
+            <p className="text-right text-xs text-[var(--color-muted-foreground)]">
+              {t("inclProtection", { fee: formatCedis(totals.fee ?? "0") })}
+            </p>
+          ) : null}
           {group.problem ? (
             <p role="alert" className="text-sm text-[var(--color-destructive)]">
               {group.problem}

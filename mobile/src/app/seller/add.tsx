@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button, Field, FormError } from "@/components/Form";
 import { StackHeader } from "@/components/StackHeader";
+import { FeePreview } from "@/components/market/FeeNotice";
 import { Text } from "@/components/Text";
 import { ApiError, api, uploadPendingPhoto } from "@/lib/api";
 import { categoryChoiceFor } from "@/lib/trade-choices";
@@ -264,6 +265,7 @@ export default function AddItemScreen() {
             placeholder="1,200"
             hint="Leave it empty and buyers see “Ask for price”."
           />
+          {shop.data?.buyer_fee_percent ? <FeePreview price={draft.price} percent={shop.data.buyer_fee_percent} /> : null}
 
           <View style={{ gap: space.sm }}>
             <Text variant="label">Can someone buy it today?</Text>

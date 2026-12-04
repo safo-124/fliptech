@@ -200,7 +200,16 @@ export function ChatOrderCard({
       </View>
 
       <View style={styles.foot}>
-        {!buyer && order.yours && order.commission ? (
+        {!buyer && order.yours && Number(order.buyer_fee ?? 0) > 0 ? (
+          <Text variant="small">
+            To you {cedis(order.yours)}, your full price. The buyer paid {cedis(order.buyer_fee ?? "0")} for buyer
+            protection.
+          </Text>
+        ) : null}
+        {buyer && Number(order.buyer_fee ?? 0) > 0 ? (
+          <Text variant="small">Includes {cedis(order.buyer_fee ?? "0")} buyer protection</Text>
+        ) : null}
+        {!buyer && order.yours && order.commission && !(Number(order.buyer_fee ?? 0) > 0) ? (
           <Text variant="small">
             To you {cedis(order.yours)}, after {cedis(order.commission)} Fliiptech commission
           </Text>

@@ -202,8 +202,13 @@ export function ChatOrderCard({
       </ol>
 
       <div className="space-y-2 px-3.5 pb-3.5 text-xs text-[var(--color-muted-foreground)]">
-        {!buyer && order.yours && order.commission ? (
+        {!buyer && order.yours && Number(order.buyer_fee ?? 0) > 0 ? (
+          <p>{t("yoursFull", { amount: formatCedis(order.yours), fee: formatCedis(order.buyer_fee ?? "0") })}</p>
+        ) : !buyer && order.yours && order.commission ? (
           <p>{t("yours", { amount: formatCedis(order.yours), commission: formatCedis(order.commission) })}</p>
+        ) : null}
+        {buyer && Number(order.buyer_fee ?? 0) > 0 ? (
+          <p>{t("buyerFee", { fee: formatCedis(order.buyer_fee ?? "0") })}</p>
         ) : null}
         {order.status === "handover" && buyer ? <p>{t("waitingHandover", { name })}</p> : null}
         {order.status === "handover" && !buyer && order.balance_due ? <p>{t("waitingBalance")}</p> : null}
