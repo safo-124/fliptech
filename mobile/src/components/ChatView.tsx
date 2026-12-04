@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Ban, Flag, GraduationCap, Phone, Send } from "lucide-react-native";
+import { Ban, Flag, GraduationCap, Phone, Send, TriangleAlert } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -294,6 +294,16 @@ export function ChatView({
                   </View>
                 ) : null}
                 <Text style={[styles.text, ink]}>{message.body}</Text>
+                {message.warning === "outside_payment" ? (
+                  <View style={styles.warning} accessibilityRole="alert">
+                    <TriangleAlert size={14} color={colors.warn} />
+                    <Text style={styles.warningText}>
+                      {me === "buyer"
+                        ? "Pay only through Fliiptech. Money sent by MoMo or bank transfer outside the site is not protected, and we cannot get it back for you."
+                        : "Take payment only through Fliiptech. Payments outside the site are not protected and go against the marketplace terms."}
+                    </Text>
+                  </View>
+                ) : null}
                 <Text style={[styles.time, mine ? styles.timeMine : null]}>{time(message.created_at)}</Text>
               </View>
             </View>
@@ -442,6 +452,16 @@ function ReportPanel({
 }
 
 const styles = StyleSheet.create({
+  warning: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+    marginTop: 6,
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: colors.warnBg,
+  },
+  warningText: { flexShrink: 1, fontSize: 12, lineHeight: 16, fontFamily: fonts.semibold, color: colors.warn },
   screen: { flex: 1, backgroundColor: colors.background },
   report: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   actions: { flexDirection: "row", alignItems: "center", gap: 4 },

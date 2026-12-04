@@ -1369,7 +1369,9 @@
       "slide": "Slide to release {amount}",
       "notYet": "Not yet",
       "failed": "That didn't work. Check your connection and try again."
-    }
+    },
+    "outsidePaymentBuyer": "Pay only through Fliiptech. Money sent by MoMo or bank transfer outside the site is not protected, and we cannot get it back for you.",
+    "outsidePaymentSeller": "Take payment only through Fliiptech. Payments outside the site are not protected and go against the marketplace terms."
   },
   "MarketTerms": {
     "title": "Marketplace terms of sale",

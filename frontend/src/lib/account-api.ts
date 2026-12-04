@@ -232,6 +232,9 @@ export type ChatMessage = {
   /** "enquiry" carries a course card; "phone" is the sender sharing their own number. */
   kind: "text" | "enquiry" | "phone";
   body: string;
+  /** "outside_payment": the message talks of paying outside the site; shown
+   * with a warning under it. Only in shop chats. */
+  warning?: "outside_payment" | null;
   product: {id: number; name: string; price: string | null; photo: string | null} | null;
   course: {
     reference: string;
