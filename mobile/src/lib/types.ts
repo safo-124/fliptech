@@ -432,7 +432,36 @@ export type ChatSummary = {
   can_share_number?: boolean;
 };
 
-export type ChatThread = ChatSummary & { messages: ChatMessage[] };
+/**
+ * A paid order between the buyer and the shop, shown as a card in their chat
+ * (backend marketplace/chat_orders.py). `can` is what this side may do now;
+ * `yours` and `commission` are only sent to the seller.
+ */
+export type ChatOrder = {
+  reference: string;
+  product: string;
+  product_id: number | null;
+  quantity: number;
+  photo: string | null;
+  paid: string;
+  fulfilment: "pickup" | "delivery";
+  held: boolean;
+  status: "handover" | "with_buyer" | "sending" | "paid" | "problem" | "failed" | "refunded";
+  stage: string;
+  paid_at: string | null;
+  delivered_at: string | null;
+  received_at: string | null;
+  released_at: string | null;
+  problem_at: string | null;
+  release_on: string | null;
+  to: { bank: string; last4: string } | null;
+  can: { received: boolean; problem: boolean; handover: boolean };
+  balance_due: boolean;
+  yours?: string;
+  commission?: string;
+};
+
+export type ChatThread = ChatSummary & { messages: ChatMessage[]; orders?: ChatOrder[] };
 
 export type SavedSearch = {
   id: number;
