@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Ban, Flag, GraduationCap, Phone, Send } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -17,11 +17,12 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ChatOrderCard } from "@/components/ChatOrderCard";
 import { FormError } from "@/components/Form";
 import { StackHeader } from "@/components/StackHeader";
 import { Text } from "@/components/Text";
 import { photoUrl } from "@/lib/media";
-import type { ChatMessage, ChatReportReason } from "@/lib/types";
+import type { ChatMessage, ChatOrder, ChatReportReason } from "@/lib/types";
 import { colors, fonts, radius, space } from "@/theme/tokens";
 
 const REASONS: { value: ChatReportReason; label: string }[] = [
@@ -64,6 +65,8 @@ export function ChatView({
   canWrite = true,
   closed = false,
   numbersPrivate = false,
+  orders = [],
+  onOrderChanged,
 }: {
   title: string;
   messages: ChatMessage[];
@@ -90,6 +93,11 @@ export function ChatView({
   closed?: boolean;
   /** A shop chat: neither side may share a number (backend NumbersPrivate). */
   numbersPrivate?: boolean;
+  /** A shop chat's paid orders, shown as cards where they were paid for. */
+  orders?: ChatOrder[];
+  /** An order card's button changed its order: load the chat again. Keep it
+   * stable (React Query's refetch is), so a card's slide is not rebuilt mid-drag. */
+  onOrderChanged?: () => unknown;
 }) {
   const insets = useSafeAreaInsets();
   const [body, setBody] = useState(initial);
@@ -120,7 +128,15 @@ export function ChatView({
 
   useEffect(() => {
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
-  }, [messages.length]);
+  }, [messages.length, orders.length]);
+
+  const orderChanged = useCallback(() => void onOrderChanged?.(), [onOrderChanged]);
+
+  // Messages and order cards, in time order.
+  const timeline: { at: number; message?: ChatMessage; order?: ChatOrder }[] = [
+    ...messages.map((message) => ({ at: Date.parse(message.created_at) || 0, message })),
+    ...orders.map((order) => ({ at: Date.parse(order.paid_at ?? "") || 0, order })),
+  ].sort((a, b) => a.at - b.at);
 
   async function send() {
     const text = body.trim();
@@ -201,12 +217,24 @@ export function ChatView({
       ) : null}
       <ScrollView ref={scroll} contentContainerStyle={styles.list}>
         {loading ? <ActivityIndicator color={colors.brand} /> : null}
-        {!loading && !messages.length ? (
+        {!loading && !messages.length && !orders.length ? (
           <Text variant="small" style={{ textAlign: "center" }}>
             Your number is not shown. They reply here and you get a notice.
           </Text>
         ) : null}
-        {messages.map((message) => {
+        {timeline.map(({ message, order }) => {
+          if (order) {
+            return (
+              <ChatOrderCard
+                key={`order-${order.reference}`}
+                order={order}
+                side={me}
+                name={title}
+                onChange={orderChanged}
+              />
+            );
+          }
+          if (!message) return null;
           const mine = message.sender === me;
           const ink = mine ? { color: "#ffffff" } : null;
           if (message.kind === "phone") {

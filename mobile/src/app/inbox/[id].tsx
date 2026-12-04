@@ -36,6 +36,8 @@ export default function InboxChatScreen() {
       title={thread.data?.with.name ?? "…"}
       kindLabel={business ? `${business.kind === "workshop" ? "WORKSHOP" : "SHOP"} · ${business.name.toUpperCase()}` : undefined}
       messages={thread.data?.messages ?? []}
+      orders={thread.data?.orders ?? []}
+      onOrderChanged={thread.refetch}
       loading={thread.isPending}
       sending={send.isPending}
       problem={

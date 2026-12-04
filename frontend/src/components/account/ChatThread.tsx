@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { ChatReportReason, ChatThread as Thread } from "@/lib/account-api";
+import { ChatOrderCard } from "@/components/messages/ChatOrderCard";
+import type { ChatMessage, ChatOrder, ChatReportReason, ChatThread as Thread } from "@/lib/account-api";
 
 /** How often an open chat asks for new messages. */
 const POLL_MS = 5000;
@@ -61,7 +62,15 @@ export function ChatThread({
   // offer nothing to type into, since there is nobody to send it to.
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
-  const count = thread?.messages.length ?? 0;
+  const count = (thread?.messages.length ?? 0) + (thread?.orders?.length ?? 0);
+  // Messages and a shop chat's order cards, in time order: each order where
+  // it was paid for.
+  const timeline: Array<{ at: string; message?: ChatMessage; order?: ChatOrder }> = thread
+    ? [
+        ...thread.messages.map((message) => ({ at: message.created_at, message })),
+        ...(thread.orders ?? []).map((order) => ({ at: order.paid_at ?? "", order })),
+      ].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0))
+    : [];
 
   const refresh = useCallback(() => {
     if (document.visibilityState !== "visible") return;
@@ -209,7 +218,23 @@ export function ChatThread({
             {unavailable}
           </p>
         ) : null}
-        {thread?.messages.map((message) => {
+        {timeline.map(({ message, order }) => {
+          if (order) {
+            return (
+              <ChatOrderCard
+                key={`order-${order.reference}`}
+                order={order}
+                side={side}
+                name={thread?.with.name ?? ""}
+                onChange={() => {
+                  load()
+                    .then(setThread)
+                    .catch(() => undefined);
+                }}
+              />
+            );
+          }
+          if (!message) return null;
           const mine = message.sender === side;
           const tint = mine ? "bg-white/15" : "bg-[var(--color-card)]";
           return (

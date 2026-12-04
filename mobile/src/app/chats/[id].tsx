@@ -37,6 +37,8 @@ export default function ChatScreen() {
       kindLabel={business ? (business.kind === "workshop" ? "WORKSHOP" : "SHOP") : undefined}
       onOpenPage={business ? () => router.push(appPath(business.path) as Href) : undefined}
       messages={thread.data?.messages ?? []}
+      orders={thread.data?.orders ?? []}
+      onOrderChanged={thread.refetch}
       loading={thread.isPending}
       sending={send.isPending}
       problem={send.error instanceof ApiError ? send.error.message : send.error ? "That did not send. Try again." : null}
