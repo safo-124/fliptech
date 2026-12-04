@@ -103,7 +103,11 @@ def bundle_priced(bundle, fulfilment=Order.Fulfilment.PICKUP):
         if fulfilment == Order.Fulfilment.DELIVERY and delivers(seller)
         else 0
     )
-    total = full - discount + delivery
+    # Buyer protection on the goods' share, on top (fees.py).
+    from .fees import charges_buyer
+
+    fee = commission if charges_buyer(seller) else 0
+    total = full - discount + delivery + fee
     return {
         "lines": lines,
         "subtotal": full,
@@ -111,6 +115,7 @@ def bundle_priced(bundle, fulfilment=Order.Fulfilment.PICKUP):
         "code": BUNDLE_CODE,
         "delivery": delivery,
         "total": total,
+        "fee": fee,
         "commission": commission,
         "plan": Order.Plan.FULL,
         "pay_now": total,
@@ -125,6 +130,7 @@ def bundle_priced(bundle, fulfilment=Order.Fulfilment.PICKUP):
 def bundle_payload(bundle, request):
     from courses import paystack
 
+    from .fees import shown_price
     from .selling_views import BasketError
 
     offer = _offer(bundle)
@@ -137,7 +143,7 @@ def bundle_payload(bundle, request):
                 "product": {
                     "id": item.product.pk,
                     "name": item.product.name,
-                    "price": f"{item.product.price:.2f}"
+                    "price": f"{shown_price(item.product.price, bundle.seller):.2f}"
                     if item.product.price is not None
                     else None,
                     "photo": public_url(first.image.url, request)
@@ -174,8 +180,13 @@ def bundle_payload(bundle, request):
         ),
         "items": items,
         "seller": {"id": bundle.seller_id, "business_name": bundle.seller.business_name},
-        "full_price": _cedis(priced["subtotal"]) if priced else None,
-        "price": _cedis(priced["subtotal"] - priced["discount"]) if priced else None,
+        # With buyer protection where the buyer pays it, as everywhere a
+        # buyer sees a price; the saving is the bundle's discount alone.
+        "full_price": _cedis(priced["subtotal"] + priced["fee"]) if priced else None,
+        "price": _cedis(priced["subtotal"] - priced["discount"] + priced["fee"])
+        if priced
+        else None,
+        "fee": _cedis(priced["fee"]) if priced else None,
         "saving": _cedis(priced["discount"]) if priced else None,
         "delivery_fee": f"{bundle.seller.delivery_fee:.2f}" if delivers(bundle.seller) else None,
         "buy_online": payable,

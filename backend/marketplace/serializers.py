@@ -13,6 +13,7 @@ from rest_framework import serializers
 from core.media import public_url
 from providers.trainer_serializers import RejectUnknownFieldsMixin
 
+from .fees import shown_price
 from .models import (
     DiscountCode,
     Order,
@@ -174,9 +175,27 @@ class ProductCardSerializer(serializers.ModelSerializer):
     sponsored = serializers.SerializerMethodField()
     distance_km = serializers.SerializerMethodField()
     buy_online = serializers.SerializerMethodField()
+    price = serializers.SerializerMethodField()
     was_price = serializers.SerializerMethodField()
+    protection = serializers.SerializerMethodField()
 
     few_left = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_price(self, obj):
+        """What a buyer pays: the seller's price, with buyer protection on
+        top where the buyer pays it (fees.py)."""
+        price = shown_price(obj.price, obj.seller)
+        return f"{price:.2f}" if price is not None else None
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_protection(self, obj):
+        """The buyer protection in that price, for "incl. GH₵2.00 buyer
+        protection"; None where there is none."""
+        shown = shown_price(obj.price, obj.seller)
+        if shown is None or shown == obj.price:
+            return None
+        return f"{shown - obj.price:.2f}"
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_few_left(self, obj):
@@ -187,7 +206,7 @@ class ProductCardSerializer(serializers.ModelSerializer):
     def get_was_price(self, obj):
         """The crossed-out price, only when it is really higher."""
         if obj.was_price and obj.price is not None and obj.was_price > obj.price:
-            return f"{obj.was_price:.2f}"
+            return f"{shown_price(obj.was_price, obj.seller):.2f}"
         return None
 
     @extend_schema_field(serializers.BooleanField())
@@ -247,6 +266,7 @@ class ProductCardSerializer(serializers.ModelSerializer):
             "slug",
             "price",
             "was_price",
+            "protection",
             "availability",
             "condition",
             "few_left",
@@ -306,7 +326,7 @@ class ProductDetailSerializer(ProductCardSerializer):
             {
                 "id": option.id,
                 "label": option.label,
-                "price": f"{(option.price if option.price is not None else obj.price):.2f}"
+                "price": f"{shown_price(option.price if option.price is not None else obj.price, obj.seller):.2f}"  # noqa: E501
                 if (option.price is not None or obj.price is not None)
                 else None,
                 "available": option.available,
@@ -492,6 +512,19 @@ class SellerProfileSerializer(serializers.ModelSerializer):
             missing.append("area")
         return missing
 
+    buyer_fee_percent = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.FloatField(allow_null=True))
+    def get_buyer_fee_percent(self, obj):
+        """Buyer protection added on top of this shop's prices, so the
+        product form can say "Buyers see GH₵22"; None when buyers pay the
+        shop's own price (fees.py)."""
+        from django.conf import settings
+
+        from .fees import charges_buyer
+
+        return settings.MARKETPLACE_COMMISSION_PERCENT if charges_buyer(obj) else None
+
     def validate_business_name(self, value):
         from core.placeholders import name_problem
 
@@ -527,6 +560,7 @@ class SellerProfileSerializer(serializers.ModelSerializer):
             "id_status",
             "level",
             "takes_payments",
+            "buyer_fee_percent",
             "workshop",
             "away_until",
             "away_note",
@@ -715,6 +749,7 @@ class OrderSerializer(serializers.ModelSerializer):
 
     amount = serializers.SerializerMethodField()
     commission = serializers.SerializerMethodField()
+    buyer_fee = serializers.SerializerMethodField()
     buyer_phone = serializers.CharField(read_only=True)
     seller_name = serializers.CharField(source="seller.business_name", read_only=True)
     # For "Message the seller" on the buyer's order page.
@@ -736,7 +771,14 @@ class OrderSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.CharField())
     def get_commission(self, obj):
-        return f"{obj.commission_pesewas / 100:.2f}"
+        """What the seller gave up: Fliiptech's share out of their prices
+        (0 when the buyer paid it as buyer protection)."""
+        return f"{obj.seller_commission_pesewas / 100:.2f}"
+
+    @extend_schema_field(serializers.CharField())
+    def get_buyer_fee(self, obj):
+        """Buyer protection the buyer paid on top of the seller's prices."""
+        return f"{obj.buyer_fee_pesewas / 100:.2f}"
 
     pickup = serializers.SerializerMethodField()
 
@@ -763,6 +805,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "quantity",
             "amount",
             "commission",
+            "buyer_fee",
             "currency",
             "buyer_name",
             "buyer_phone",

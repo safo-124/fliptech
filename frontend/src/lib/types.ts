@@ -837,6 +837,8 @@ export type ProductCard = {
   price: string | null;
   /** The price before a sale, shown crossed out; only when it was higher. */
   was_price: string | null;
+  /** Buyer protection included in `price`, where the buyer pays it. */
+  protection?: string | null;
   availability: "available" | "made_to_order" | "sold_out";
   /** "used" for second-hand tools. */
   condition: "new" | "used";
@@ -886,7 +888,10 @@ export type MarketplaceOrder = {
   unit_price: string;
   quantity: number;
   amount: string;
+  /** What came out of the seller's prices; "0.00" when the buyer paid the fee. */
   commission: string;
+  /** Buyer protection paid on top of the seller's prices. */
+  buyer_fee?: string;
   currency: string;
   buyer_name: string;
   buyer_phone: string;

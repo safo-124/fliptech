@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { cedis, shortDate } from "@/lib/format";
 import { photoUrl } from "@/lib/media";
 import { DirectPayBanner } from "@/components/market/DirectPayBanner";
+import { FeeNotice } from "@/components/market/FeeNotice";
 import { openOnSite } from "@/lib/open";
 import type { SellerPayouts, SellerProduct } from "@/lib/types";
 import { colors, fonts, radius, space } from "@/theme/tokens";
@@ -104,6 +105,9 @@ export default function SellerScreen() {
         {(payouts.data ?? id.data) && !(payouts.data?.takes_payments ?? id.data?.takes_payments) ? (
           <DirectPayBanner />
         ) : null}
+        {payouts.data?.buyer_fee_percent ? (
+          <FeeNotice percent={payouts.data.buyer_fee_percent} />
+        ) : null}
         <View style={styles.card}>
           <View style={styles.levels}>
             {LEVELS.map((row, index) => (
@@ -161,9 +165,11 @@ export default function SellerScreen() {
                       {row.quantity && row.quantity > 1 ? ` ×${row.quantity}` : ""}
                     </Text>
                     <Text variant="small">
-                      {row.gross && row.commission
+                      {row.gross && row.commission && Number(row.commission) > 0
                         ? `${cedis(row.gross)} less ${cedis(row.commission)} commission`
-                        : shortDate(row.paid_at)}
+                        : Number(row.buyer_fee ?? 0) > 0
+                          ? `Your full price · buyer paid ${cedis(row.buyer_fee ?? "0")} for protection`
+                          : shortDate(row.paid_at)}
                     </Text>
                     <View style={[styles.pill, { backgroundColor: pill.bg }]}>
                       <Text style={[styles.pillText, { color: pill.fg }]}>{pill.label}</Text>
@@ -176,7 +182,8 @@ export default function SellerScreen() {
             {!payouts.data.results.length ? <Text variant="small">No paid orders yet.</Text> : null}
             {payouts.data.month ? (
               <Text variant="small">
-                This month: {cedis(payouts.data.month.sold)} sold · {cedis(payouts.data.month.commission)} commission ·{" "}
+                This month: {cedis(payouts.data.month.sold)} sold ·{" "}
+                {Number(payouts.data.month.commission) > 0 ? `${cedis(payouts.data.month.commission)} commission · ` : ""}
                 {cedis(payouts.data.month.paid_out)} paid out · {cedis(payouts.data.month.to_come)} to come
               </Text>
             ) : null}

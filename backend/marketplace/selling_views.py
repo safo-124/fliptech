@@ -48,7 +48,7 @@ from core.media import public_url
 from core.network import canonical_client_ip, ratelimit_client_ip
 from courses import paystack
 
-from . import alerts, payout_notices, payouts, quotes
+from . import alerts, fees, payout_notices, payouts, quotes
 from .models import (
     Order,
     OrderItem,
@@ -397,6 +397,9 @@ def _payout_payload(seller):
     return {
         "payments_enabled": paystack.enabled(),
         "commission_percent": settings.MARKETPLACE_COMMISSION_PERCENT,
+        # "buyer": the seller keeps their price and buyers pay the
+        # percentage on top as buyer protection (fees.py).
+        "fee_payer": settings.MARKETPLACE_FEE_PAYER,
         "protected": settings.MARKETPLACE_HOLD_PAYMENTS,
         "release_days": settings.MARKETPLACE_RELEASE_DAYS,
         "payout": {
@@ -527,8 +530,11 @@ class SellerPayoutView(APIView):
 
 
 def commission_pesewas(amount_pesewas):
-    share = Decimal(amount_pesewas) * Decimal(str(settings.MARKETPLACE_COMMISSION_PERCENT)) / 100
-    return int(share.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    """Fliiptech's share of goods worth this much (fees.py: paid by the
+    seller out of it, or by the buyer on top)."""
+    from .fees import share_pesewas
+
+    return share_pesewas(amount_pesewas)
 
 
 class BasketError(Exception):
@@ -641,6 +647,11 @@ def price_basket(seller, data, student_percent=0):
     paid_for_goods = subtotal - discount
     # On the goods, not on delivery: that money is the seller's cost.
     commission = commission_pesewas(paid_for_goods)
+    # Buyer protection: the same share, paid by the buyer on top of the
+    # seller's prices and all of it with the first payment (fees.py).
+    from .fees import charges_buyer
+
+    fee = commission if charges_buyer(seller) else 0
     made_to_order = any(
         line["product"].availability == Product.Availability.MADE_TO_ORDER for line in lines
     )
@@ -670,13 +681,18 @@ def price_basket(seller, data, student_percent=0):
             else 0
         )
         balance = paid_for_goods - pay_now
+        if fee:
+            # The cash on collection is the seller's alone: the fee is paid
+            # online, with the share that holds the order.
+            pay_now, commission_now = pay_now + fee, fee
         return {
             "lines": lines,
             "subtotal": subtotal,
             "discount": discount,
             "code": code,
             "delivery": 0,
-            "total": paid_for_goods,
+            "total": paid_for_goods + fee,
+            "fee": fee,
             "commission": commission_now,
             "plan": Order.Plan.COLLECT,
             "pay_now": pay_now,
@@ -701,15 +717,18 @@ def price_basket(seller, data, student_percent=0):
             else 0
         )
         balance = paid_for_goods - pay_now + delivery
+        if fee:
+            pay_now, commission_now = pay_now + fee, fee
     else:
-        pay_now, commission_now, balance = paid_for_goods + delivery, commission, 0
+        pay_now, commission_now, balance = paid_for_goods + delivery + fee, commission, 0
     return {
         "lines": lines,
         "subtotal": subtotal,
         "discount": discount,
         "code": code,
         "delivery": delivery,
-        "total": paid_for_goods + delivery,
+        "total": paid_for_goods + delivery + fee,
+        "fee": fee,
         "commission": commission,
         "plan": Order.Plan.DEPOSIT
         if made_to_order and deposit_percent(seller)
@@ -749,6 +768,10 @@ def _basket_payload(priced, seller):
         "discount": _pesewas(priced["discount"]),
         "code": priced["code"],
         "delivery": _pesewas(priced["delivery"]),
+        # Buyer protection on top of the sellers' prices (fees.py); 0.00
+        # when the seller pays Fliiptech's share out of their price.
+        "fee": _pesewas(priced.get("fee", 0)),
+        "fee_percent": settings.MARKETPLACE_COMMISSION_PERCENT if priced.get("fee") else None,
         "delivery_fee": f"{seller.delivery_fee:.2f}" if delivers(seller) else None,
         "delivery_area": seller.delivery_area if delivers(seller) else "",
         "total": _pesewas(priced["total"]),
@@ -860,6 +883,7 @@ def save_order(request, seller, priced, data, *, bundle=None, held=False, checko
             bundle=bundle,
             course_pesewas=max(0, priced.get("course", 0)),
             commission_pesewas=priced["commission"],
+            buyer_fee_pesewas=priced.get("fee", 0),
             buyer_phone=data["phone"],
             buyer_name=data["name"].strip(),
             fulfilment=data["fulfilment"],
@@ -1465,8 +1489,10 @@ class SellerPayoutsView(APIView):
                     "quantity": order.quantity,
                     "paid_at": order.paid_at,
                     "yours": _pesewas(yours),
-                    "gross": _pesewas(yours + order.commission_pesewas),
-                    "commission": _pesewas(order.commission_pesewas),
+                    # At the seller's prices; buyer protection is the buyer's.
+                    "gross": _pesewas(yours + order.seller_commission_pesewas),
+                    "commission": _pesewas(order.seller_commission_pesewas),
+                    "buyer_fee": _pesewas(order.buyer_fee_pesewas),
                     "status": status_now,
                     "fix": "account"
                     if status_now == "failed" and payout_notices.account_problem(order)
@@ -1492,8 +1518,8 @@ class SellerPayoutsView(APIView):
         month = {"sold": 0, "commission": 0, "paid_out": 0, "to_come": 0}
         for order in orders:
             if order.paid_at and order.paid_at >= start and order.stage != Order.Stage.REFUNDED:
-                month["sold"] += order.online_share_pesewas + order.commission_pesewas
-                month["commission"] += order.commission_pesewas
+                month["sold"] += order.online_share_pesewas + order.seller_commission_pesewas
+                month["commission"] += order.seller_commission_pesewas
             if order.stage == Order.Stage.REFUNDED or order.payout == Order.Payout.REFUNDED:
                 continue
             if order.payout == Order.Payout.RELEASED:
@@ -1513,6 +1539,10 @@ class SellerPayoutsView(APIView):
                 ),
                 "level": seller.level,
                 "takes_payments": seller.takes_payments,
+                # Buyers pay this percent on top of the shop's prices (fees.py).
+                "buyer_fee_percent": (
+                    settings.MARKETPLACE_COMMISSION_PERCENT if fees.charges_buyer(seller) else None
+                ),
             }
         )
 

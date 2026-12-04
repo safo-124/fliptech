@@ -122,6 +122,7 @@ function SellerGroup({ group, online }: { group: BasketGroup; online: boolean })
           {totals ? (
             <View style={{ gap: 4 }}>
               <Row label="Subtotal" value={cedis(totals.subtotal)} />
+              {Number(totals.fee ?? 0) > 0 ? <Row label="Buyer protection" value={cedis(totals.fee ?? "0")} /> : null}
               {handover === "delivery" ? <Row label="Delivery" value={cedis(totals.delivery)} /> : null}
               <Row label="Total" value={cedis(totals.total)} strong />
             </View>

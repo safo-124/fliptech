@@ -34,6 +34,7 @@ import {SellerBundlesTab} from "@/components/seller/SellerBundles";
 import {InboxList} from "@/components/account/Inbox";
 import {SellerIdCard} from "@/components/seller/SellerIdCard";
 import {DirectPayBanner} from "@/components/seller/DirectPayBanner";
+import {FeeNotice, FeePreview} from "@/components/seller/FeeNotice";
 import {SellerOrdersTab} from "@/components/seller/SellerOrders";
 import {SellerQuotesTab} from "@/components/seller/SellerQuotes";
 import {InlineItemEdit} from "@/components/seller/InlineItemEdit";
@@ -268,6 +269,9 @@ export function SellerDashboard({areas}: {areas: Area[]}) {
               <DirectPayBanner onAddMomo={() => setTab("orders")} />
             </div>
           ) : null}
+          {seller.buyer_fee_percent ? (
+            <FeeNotice percent={seller.buyer_fee_percent} onCheck={() => setTab("products")} />
+          ) : null}
           {tab === "products" ? (
             <ProductsTab
               products={products}
@@ -276,6 +280,7 @@ export function SellerDashboard({areas}: {areas: Area[]}) {
               trades={trades}
               allTrades={allTrades}
               defaultTrade={categoryChoiceFor(trades, allTrades, seller.workshop?.trade_id)}
+              buyerFeePercent={seller.buyer_fee_percent ?? null}
               editing={editing}
               setEditing={setEditing}
               run={run}
@@ -396,6 +401,7 @@ function ProductsTab({
   trades,
   allTrades,
   defaultTrade,
+  buyerFeePercent,
   editing,
   setEditing,
   run,
@@ -406,6 +412,7 @@ function ProductsTab({
   trades: TradeChoice[];
   allTrades: TradeChoice[];
   defaultTrade: number | null;
+  buyerFeePercent: number | null;
   editing: SellerProduct | "new" | null;
   setEditing: (value: SellerProduct | "new" | null) => void;
   run: (action: () => Promise<unknown>, done?: string) => Promise<void>;
@@ -478,6 +485,7 @@ function ProductsTab({
         busy={busy}
         trades={choicesWith(trades, allTrades, editing.trade)}
         defaultTrade={defaultTrade}
+        buyerFeePercent={buyerFeePercent}
         onClose={() => setEditing(null)}
         run={run}
       />
@@ -691,6 +699,7 @@ function ProductEditor({
   busy,
   trades,
   defaultTrade,
+  buyerFeePercent,
   onClose,
   run,
 }: {
@@ -699,6 +708,8 @@ function ProductEditor({
   trades: TradeChoice[];
   /** The workshop's trade, for a new item in a workshop's shop. */
   defaultTrade: number | null;
+  /** Buyer protection added on top of the price, when buyers pay it. */
+  buyerFeePercent: number | null;
   onClose: () => void;
   run: (action: () => Promise<unknown>, done?: string) => Promise<void>;
 }) {
@@ -825,6 +836,7 @@ function ProductEditor({
                 placeholder={t("pricePlaceholder")}
               />
               <p className="mt-1.5 text-xs text-[var(--color-muted-foreground)]">{t("priceHelp")}</p>
+              {buyerFeePercent ? <FeePreview price={price ?? ""} percent={buyerFeePercent} /> : null}
             </div>
             <div>
               <Label htmlFor="product-availability">{t("availabilityLabel")}</Label>

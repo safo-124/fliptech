@@ -216,6 +216,9 @@ export default function CheckoutScreen() {
                   />
                 ))}
                 {Number(priced.discount) > 0 ? <Row label="Student price" value={`−${cedis(priced.discount)}`} /> : null}
+                {Number(priced.fee ?? 0) > 0 ? (
+                  <Row label={`Buyer protection (${priced.fee_percent ?? 0}%)`} value={cedis(priced.fee ?? "0")} />
+                ) : null}
                 {handover === "delivery" ? <Row label="Delivery" value={cedis(priced.delivery)} /> : null}
                 <Row label="Total" value={cedis(priced.total)} strong />
                 {priced.plan === "deposit" ? (

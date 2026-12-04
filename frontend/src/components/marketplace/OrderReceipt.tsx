@@ -86,6 +86,12 @@ export function OrderReceipt({ reference }: { reference: string }) {
                 <td className="py-2 text-right tabular-nums">−{formatCedis(order.discount)}</td>
               </tr>
             ) : null}
+            {Number(order.buyer_fee ?? 0) > 0 ? (
+              <tr className="border-t border-black/10">
+                <td className="py-2">{t("buyerProtectionLine")}</td>
+                <td className="py-2 text-right tabular-nums">{formatCedis(order.buyer_fee ?? "0")}</td>
+              </tr>
+            ) : null}
             {Number(order.delivery) > 0 ? (
               <tr className="border-t border-black/10">
                 <td className="py-2">{t("deliveryLine")}</td>

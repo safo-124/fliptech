@@ -74,13 +74,18 @@ def held(order):
 
 
 def sent(order):
+    commission = order.seller_commission_pesewas
+    # Nothing taken from the seller when the buyer paid for protection.
+    breakdown = (
+        f" ({_cedis(order.online_share_pesewas + commission)} less {_cedis(commission)} commission)"
+        if commission
+        else ", your full price"
+    )
     _tell(
         order.seller.phone,
         f"{settings.BRAND_NAME}: {_cedis(order.online_share_pesewas)} is on its way to your "
-        f"{_where(order.seller)} for order {order.reference} "
-        f"({_cedis(order.online_share_pesewas + order.commission_pesewas)} less "
-        f"{_cedis(order.commission_pesewas)} commission). It usually arrives within minutes. "
-        f"{_money_page()}",
+        f"{_where(order.seller)} for order {order.reference}{breakdown}. "
+        f"It usually arrives within minutes. {_money_page()}",
     )
 
 

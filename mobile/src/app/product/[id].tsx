@@ -157,6 +157,9 @@ export default function ProductScreen() {
                 <Text style={styles.price}>{price ? cedis(price) : "Ask for price"}</Text>
                 {data.was_price && !option ? <Text style={styles.was}>{cedis(data.was_price)}</Text> : null}
               </View>
+              {data.protection && !option ? (
+                <Text variant="small">incl. {cedis(data.protection)} buyer protection</Text>
+              ) : null}
 
               <Pressable
                 onPress={() => router.push(`/shop/${data.seller.id}`)}

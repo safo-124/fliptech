@@ -117,10 +117,13 @@ def card(order, side, request):
         },
         # A deposit order still being made: nothing to hand over yet.
         "balance_due": not order.fully_paid,
+        # Buyer protection the buyer paid on top of the seller's prices.
+        "buyer_fee": _money(order.buyer_fee_pesewas),
     }
     if side == BUSINESS:
         data["yours"] = _money(order.online_share_pesewas)
-        data["commission"] = _money(order.commission_pesewas)
+        # Only what came out of the seller's prices.
+        data["commission"] = _money(order.seller_commission_pesewas)
     return data
 
 
