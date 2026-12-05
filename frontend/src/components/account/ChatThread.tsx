@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Flag, GraduationCap, Loader2, Phone, Send, Store } from "lucide-react";
+import { Ban, Flag, GraduationCap, Loader2, Phone, Send, Store, TriangleAlert } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -296,6 +296,15 @@ export function ChatThread({
                 ) : (
                   <p className="whitespace-pre-line">{message.body}</p>
                 )}
+                {message.warning === "outside_payment" ? (
+                  <p
+                    role="note"
+                    className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-[var(--color-warn-bg)] px-2 py-1.5 text-xs font-medium text-[var(--color-warn)]"
+                  >
+                    <TriangleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+                    <span>{side === "buyer" ? t("outsidePaymentBuyer") : t("outsidePaymentSeller")}</span>
+                  </p>
+                ) : null}
                 <p className={`mt-0.5 text-[10px] ${mine ? "text-white/70" : "text-[var(--color-muted-foreground)]"}`}>
                   {new Date(message.created_at).toLocaleString("en-GH", {
                     day: "numeric",

@@ -295,3 +295,27 @@ def test_nobody_blocks_in_someone_elses_chat(shop, buyer, django_user_model, tex
     assert Client().post(reverse("account-chat-block", args=[chat_.pk])).status_code == 403
     chat_.refresh_from_db()
     assert chat_.person_blocked_at is None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_talk_of_paying_outside_is_shown_with_a_warning(shop, buyer, texts):
+    them = signed_in(buyer.user)
+    thread = them.post(
+        reverse("account-chats"),
+        {"seller": shop.pk, "body": "Hello, is it available?"},
+        content_type=JSON,
+    ).json()
+    seller = signed_in(shop.user)
+    seller.post(
+        reverse("seller-chat", args=[thread["id"]]),
+        {"body": "Yes. Just momo me directly"},
+        content_type=JSON,
+    )
+
+    for client, url in (
+        (them, reverse("account-chat", args=[thread["id"]])),
+        (seller, reverse("seller-chat", args=[thread["id"]])),
+    ):
+        opened = client.get(url).json()
+        assert [m["warning"] for m in opened["messages"]] == [None, "outside_payment"]
+        assert opened["last"]["warning"] == "outside_payment"

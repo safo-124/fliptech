@@ -217,7 +217,9 @@ def _course_card(enquiry):
     }
 
 
-def _message(message, request):
+def _message(message, request, shop=False):
+    from .contact_guard import outside_payment_in
+
     return {
         "id": message.pk,
         "sender": message.sender,
@@ -226,6 +228,10 @@ def _message(message, request):
         "product": _product_card(message.product, request),
         "course": _course_card(message.enquiry),
         "created_at": message.created_at,
+        # A shop-chat message about paying outside the site, shown with a
+        # warning under it (each side words it its own way). Worked out as
+        # it is read, so it covers old messages too.
+        "warning": "outside_payment" if shop and outside_payment_in(message.body) else None,
     }
 
 
@@ -288,7 +294,7 @@ def _summary(conversation, side, request):
         # Off in a shop chat, for both sides (NumbersPrivate).
         "can_share_number": _may_share_number(conversation),
         "business": business,
-        "last": _message(last, request) if last else None,
+        "last": _message(last, request, shop=business["kind"] == "shop") if last else None,
         "unread": _unread(conversation, side),
         "last_message_at": conversation.last_message_at,
     }
@@ -304,7 +310,10 @@ def _thread(conversation, side, request):
 
     return {
         **_summary(conversation, side, request),
-        "messages": [_message(message, request) for message in messages],
+        "messages": [
+            _message(message, request, shop=conversation.seller_id is not None)
+            for message in messages
+        ],
         # A shop chat's paid orders, shown as cards among the messages by
         # their paid_at (chat_orders.py). Empty for a workshop chat.
         "orders": cards(conversation, side, request),
