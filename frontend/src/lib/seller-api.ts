@@ -40,6 +40,8 @@ export type SellerProfile = {
   id_status: "none" | "submitted" | "checked" | "rejected";
   level: "confirmed" | "payments" | "verified";
   takes_payments: boolean;
+  /** Percent buyers pay on top of this shop's prices; null when they don't. */
+  buyer_fee_percent?: number | null;
   /** The training listing this shop is, when it is one. */
   workshop: {name: string; slug: string; area_slug: string; trade_id?: number | null} | null;
   away_until: string | null;
@@ -330,6 +332,8 @@ export type SellerGrowth = {
 export type SellerPayout = {
   payments_enabled: boolean;
   commission_percent: number;
+  /** "buyer": the seller keeps their price; buyers pay the percentage on top. */
+  fee_payer?: "seller" | "buyer";
   /** Buyer protection: paid by transfer once the buyer has it. */
   protected: boolean;
   release_days: number;
@@ -584,6 +588,8 @@ export type SellerPayouts = {
     /** What the buyer paid online for it, before Fliiptech's commission. */
     gross?: string;
     commission?: string;
+    /** Buyer protection the buyer paid on top of the seller's price. */
+    buyer_fee?: string;
     /** Exactly where its money is. */
     status?: "held" | "handover" | "problem" | "sending" | "paid" | "failed" | "refunded";
     /** "account": the seller's payout account is the problem. */

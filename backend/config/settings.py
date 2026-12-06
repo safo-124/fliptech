@@ -14,6 +14,7 @@ from pathlib import Path
 import environ
 from corsheaders.defaults import default_headers
 from django.conf.locale import LANG_INFO
+from django.core.exceptions import ImproperlyConfigured
 
 from core.media import derive_public_origin
 
@@ -610,6 +611,11 @@ COURSE_BOOST_MONTH_PRICE = env.int("COURSE_BOOST_MONTH_PRICE", default=60)
 MARKETPLACE_FREE_PRODUCT_LIMIT = env.int("MARKETPLACE_FREE_PRODUCT_LIMIT", default=5)
 # Fliiptech's share of a product bought on the site, as a percentage.
 MARKETPLACE_COMMISSION_PERCENT = env.float("MARKETPLACE_COMMISSION_PERCENT", default=5)
+# Who pays it (marketplace/fees.py): "seller", out of their price, or
+# "buyer", added on top as buyer protection so the seller keeps their price.
+MARKETPLACE_FEE_PAYER = env("MARKETPLACE_FEE_PAYER", default="seller")
+if MARKETPLACE_FEE_PAYER not in ("seller", "buyer"):
+    raise ImproperlyConfigured('MARKETPLACE_FEE_PAYER must be "seller" or "buyer".')
 # Fliiptech's share of an online course sale, taken in the same payment.
 COURSE_COMMISSION_PERCENT = env.float("COURSE_COMMISSION_PERCENT", default=5)
 # What a maker pays to see who sent a quote request (free on the Shop plan),

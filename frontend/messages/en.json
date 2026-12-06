@@ -517,7 +517,10 @@
     "productMetaTitle": "{name}, {price} · {shop}, {area}",
     "productMetaTitleNoPrice": "{name} · {shop}, {area}",
     "productMetaDescription": "{name} for {price} from {shop} in {area}, Ghana. Ask the maker in a chat, pay with mobile money or a card, and collect it or have it delivered.",
-    "productMetaDescriptionNoPrice": "{name} from {shop} in {area}, Ghana. Ask the maker for a price in a chat, pay with mobile money or a card, and collect it or have it delivered."
+    "productMetaDescriptionNoPrice": "{name} from {shop} in {area}, Ghana. Ask the maker for a price in a chat, pay with mobile money or a card, and collect it or have it delivered.",
+    "inclProtection": "incl. {fee} buyer protection",
+    "protectionNote": "Buyer protection. Fliiptech holds your money and only pays {shop} after you confirm you have it. If it never comes, you get it all back.",
+    "buyerProtectionLine": "Buyer protection"
   },
   "Layout": {
     "titleDefault": "{brand} Skills Hub — find practical skills training in Ghana",
@@ -1351,6 +1354,8 @@
       "sending": "Payment on its way.",
       "refunded": "This order was refunded to the buyer.",
       "yours": "To you {amount}, after {commission} Fliiptech commission",
+      "yoursFull": "To you {amount}, your full price. The buyer paid {fee} for buyer protection.",
+      "buyerFee": "Includes {fee} buyer protection",
       "ordersPage": "Orders page",
       "problemLabel": "What went wrong?",
       "problemPlaceholder": "For example: one leg of the chair is bent",
@@ -1364,7 +1369,9 @@
       "slide": "Slide to release {amount}",
       "notYet": "Not yet",
       "failed": "That didn't work. Check your connection and try again."
-    }
+    },
+    "outsidePaymentBuyer": "Pay only through Fliiptech. Money sent by MoMo or bank transfer outside the site is not protected, and we cannot get it back for you.",
+    "outsidePaymentSeller": "Take payment only through Fliiptech. Payments outside the site are not protected and go against the marketplace terms."
   },
   "MarketTerms": {
     "title": "Marketplace terms of sale",
@@ -2712,7 +2719,9 @@
     "payoutsInto": "Paid into {bank} ••{last4}",
     "payoutsNoAccount": "No payout account yet",
     "payoutsLess": "{gross} less {commission} commission",
+    "payoutsBuyerFee": "Your full price · buyer paid {fee} for protection",
     "payoutsMonth": "This month: {sold} sold · {commission} commission · {paidOut} paid out · {toCome} to come",
+    "payoutsMonthNoCommission": "This month: {sold} sold · {paidOut} paid out · {toCome} to come",
     "payoutsShowAll": "Show all {count}",
     "payoutsStatus": {
       "held": "Held until {date}",
@@ -2729,7 +2738,14 @@
     "replyInChat": "Reply in the chat",
     "makeDaysLabel": "Days to make (optional)",
     "makeDaysHelp": "Made to order: about how many days you need. Buyers see \"About N days to make\".",
-    "addMomo": "Add my MoMo number"
+    "addMomo": "Add my MoMo number",
+    "feeYouReceive": "You receive",
+    "feeBuyerProtection": "Buyer protection, {percent}%, paid by the buyer",
+    "feeBuyersSee": "Buyers see",
+    "feeNoticeTitle": "You now keep your full price",
+    "feeNoticeBody": "Fliiptech no longer takes a commission from your sales. Instead, buyers pay a {percent}% buyer protection fee on top of your price. Your prices stay as you set them: a GH₵100 product now pays you GH₵100, and buyers see {example}. Want buyers to see the same total as before? Lower your price a little.",
+    "feeNoticeCheck": "Check my prices",
+    "feeNoticeDismiss": "Got it"
   },
   "SellerGrowth": {
     "payDirectly": "Pay the maker directly",
@@ -2787,6 +2803,7 @@
     "payoutTitle": "Where should we send your money?",
     "payoutLead": "Add where you want to be paid, and buyers get a \"Buy now\" button on your products. Paystack sends each payment straight to you; Fliiptech keeps {percent}% and Paystack takes its fee from your share.",
     "payoutLeadProtected": "Buyers can buy your products once this is saved. They pay online; Fliiptech keeps the money safe and sends it to you once the buyer has it, or {days} days after you hand it over. Fliiptech keeps {percent}%.",
+    "payoutLeadBuyer": "Buyers can buy your products once this is saved. You receive your full price: buyers pay {percent}% on top for buyer protection. Fliiptech keeps their money safe and sends it to you once they have the item, or {days} days after you hand it over.",
     "payoutTo": "Paid to {bank} ending {last4} ({name})",
     "change": "Change",
     "cancel": "Cancel",
@@ -2806,6 +2823,7 @@
     "ordersTitle": "Paid orders",
     "ordersLead": "Call the buyer to arrange the handover, then mark it as handed over.",
     "orderMeta": "{total} paid · Fliiptech's share {share} · {reference}",
+    "orderMetaBuyer": "{total} paid, incl. {fee} buyer protection · {reference}",
     "stage": {
       "new": "To hand over",
       "delivered": "Handed over",
@@ -3561,7 +3579,9 @@
     "heldNote": "Fliiptech keeps your money safe and pays the seller only once you have your order. If something is wrong, report it and we sort it out.",
     "notPayableYet": "This seller can't be paid online yet, so this can't be bought for now.",
     "notBuyableNow": "This seller hasn't set up payments yet, so this can't be bought for now. You can still message them.",
-    "phoneFromAccount": "Your account's number. The seller and Fliiptech use it to reach you about this order."
+    "phoneFromAccount": "Your account's number. The seller and Fliiptech use it to reach you about this order.",
+    "inclProtection": "incl. {fee} buyer protection",
+    "buyerProtection": "Buyer protection ({percent}%)"
   },
   "SignInGate": {
     "title": "Sign in or create an account to continue",

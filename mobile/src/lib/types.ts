@@ -46,6 +46,8 @@ export type ProductCard = {
   buy_online?: boolean;
   price: string | null;
   was_price: string | null;
+  /** Buyer protection included in `price`, where the buyer pays it. */
+  protection?: string | null;
   availability: "available" | "made_to_order" | "sold_out";
   trade: Trade | null;
   photo: string | null;
@@ -286,6 +288,9 @@ export type BasketPrice = {
   delivery: string;
   delivery_fee: string | null;
   delivery_area: string;
+  /** Buyer protection on top of the sellers' prices, paid with pay_now. */
+  fee?: string;
+  fee_percent?: number | null;
   total: string;
   protected: boolean;
   plan: "full" | "deposit" | "collect";
@@ -302,6 +307,8 @@ export type Order = {
   product_name: string;
   quantity: number;
   amount: string;
+  /** Buyer protection paid on top of the seller's prices. */
+  buyer_fee?: string;
   buyer_name: string;
   buyer_phone: string;
   fulfilment: "pickup" | "delivery";
@@ -406,6 +413,9 @@ export type ChatMessage = {
   /** "enquiry" carries a course card; "phone" is the sender sharing their own number. */
   kind?: "text" | "enquiry" | "phone";
   body: string;
+  /** "outside_payment": talk of paying outside the site; shown with a
+   * warning under it. Only in shop chats. */
+  warning?: "outside_payment" | null;
   product: { id: number; name: string; price: string | null; photo: string | null } | null;
   course?: { reference: string; title: string; fee: string | null; starts: string | null } | null;
   created_at: string;
@@ -457,6 +467,8 @@ export type ChatOrder = {
   to: { bank: string; last4: string } | null;
   can: { received: boolean; problem: boolean; handover: boolean };
   balance_due: boolean;
+  /** Buyer protection the buyer paid on top of the seller's prices. */
+  buyer_fee?: string;
   yours?: string;
   commission?: string;
 };
@@ -504,6 +516,8 @@ export type SellerPayouts = {
     /** What the buyer paid online for it, before Fliiptech's commission. */
     gross?: string;
     commission?: string;
+    /** Buyer protection the buyer paid on top of the seller's price. */
+    buyer_fee?: string;
     /** Exactly where its money is. */
     status?: "held" | "handover" | "problem" | "sending" | "paid" | "failed" | "refunded";
     /** "account": the seller's payout account is the problem. */
@@ -517,6 +531,8 @@ export type SellerPayouts = {
   account?: { bank: string; last4: string } | null;
   level: "confirmed" | "payments" | "verified";
   takes_payments: boolean;
+  /** Percent buyers pay on top of this shop's prices; null when they don't. */
+  buyer_fee_percent?: number | null;
 };
 
 export type SellerProduct = {

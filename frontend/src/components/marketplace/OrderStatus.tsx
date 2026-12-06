@@ -163,6 +163,12 @@ export function OrderStatus({ reference }: { reference: string }) {
               <span className="tabular-nums">−{formatCedis(order.discount)}</span>
             </li>
           ) : null}
+          {Number(order.buyer_fee ?? 0) > 0 ? (
+            <li className="flex justify-between gap-3">
+              <span>{t("buyerProtectionLine")}</span>
+              <span className="tabular-nums">{formatCedis(order.buyer_fee ?? "0")}</span>
+            </li>
+          ) : null}
           {Number(order.delivery) > 0 ? (
             <li className="flex justify-between gap-3">
               <span>{t("deliveryLine")}</span>

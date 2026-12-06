@@ -930,6 +930,10 @@ class Order(TimeStampedModel):
     course_pesewas = models.PositiveIntegerField(default=0)
     # Fliiptech's share, in pesewas, fixed when the order is made.
     commission_pesewas = models.PositiveIntegerField(default=0)
+    # The part of it the buyer paid on top of the seller's prices, as buyer
+    # protection (marketplace/fees.py). 0 when the seller paid it out of
+    # their price, as every order before the buyer paid it did.
+    buyer_fee_pesewas = models.PositiveIntegerField(default=0)
     currency = models.CharField(max_length=3, default="GHS")
 
     buyer_phone = PhoneNumberField(db_index=True)
@@ -986,6 +990,12 @@ class Order(TimeStampedModel):
             self.Balance.NONE,
             self.Balance.PAID,
         )
+
+    @property
+    def seller_commission_pesewas(self):
+        """The part of Fliiptech's share that came out of the seller's prices:
+        all of it, unless the buyer paid it as buyer protection."""
+        return self.commission_pesewas - self.buyer_fee_pesewas
 
     @property
     def seller_share_pesewas(self):

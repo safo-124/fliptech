@@ -567,6 +567,7 @@ class SavedSearchView(APIView):
 
 def _bag_payload(account, request):
     from core.media import public_url
+    from marketplace.fees import shown_price
 
     lines = (
         account.bag.select_related("product", "product__seller", "option")
@@ -585,7 +586,8 @@ def _bag_payload(account, request):
                 "option_label": line.option.label if line.option else "",
                 "quantity": line.quantity,
                 "name": product.name,
-                "price": f"{unit:.2f}" if unit is not None else None,
+                # As the buyer pays it: with buyer protection where they pay it.
+                "price": f"{shown_price(unit, product.seller):.2f}" if unit is not None else None,
                 "photo": public_url(first.image.url, request) if first and first.image else None,
                 "seller": {"id": product.seller_id, "business_name": product.seller.business_name},
                 "available": product.availability != "sold_out" and product.seller.may_sell,

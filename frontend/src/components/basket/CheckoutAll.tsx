@@ -101,6 +101,9 @@ export function CheckoutAll() {
   const sum = parts.reduce((total, part) => total + Number(part.totals?.pay_now ?? 0), 0);
   const total = formatCedis(sum.toFixed(2));
   const anyDelivery = parts.some((part) => part.way === "delivery");
+  // Buyer protection on top of the shops' prices, shown once for the basket.
+  const feeTotal = parts.reduce((all, part) => all + Number(part.totals?.fee ?? 0), 0);
+  const feePercent = parts.find((part) => part.totals?.fee_percent)?.totals?.fee_percent;
   const anyDeposit = parts.some((part) => part.totals && part.totals.plan !== "full");
   const anyProblem = groups.find((group) => group.problem)?.problem;
   const needsSignIn = !accountPhone && !codeOn;
@@ -342,9 +345,17 @@ export function CheckoutAll() {
         {parts.map(({ group, totals }) => (
           <div key={group.seller.id} className="flex justify-between gap-3">
             <dt className="min-w-0 truncate">{group.seller.business_name}</dt>
-            <dd className="tabular-nums">{totals ? formatCedis(totals.pay_now) : "…"}</dd>
+            <dd className="tabular-nums">
+              {totals ? formatCedis((Number(totals.pay_now) - Number(totals.fee ?? 0)).toFixed(2)) : "…"}
+            </dd>
           </div>
         ))}
+        {feeTotal > 0 ? (
+          <div className="flex justify-between gap-3">
+            <dt>{t("buyerProtection", { percent: feePercent ?? 0 })}</dt>
+            <dd className="tabular-nums">{formatCedis(feeTotal.toFixed(2))}</dd>
+          </div>
+        ) : null}
         <div className="flex justify-between gap-3 border-t border-[var(--color-border)] pt-1.5 text-base font-bold">
           <dt>{anyDeposit ? t("payNowTotal") : t("total")}</dt>
           <dd className="tabular-nums">{total}</dd>

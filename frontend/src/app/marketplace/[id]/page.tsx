@@ -6,7 +6,7 @@
  * pictures, the price, who made it and where they are — is in the HTML.
  */
 
-import { ArrowLeft, BadgeCheck, MapPin, Share2, Star, Store } from "lucide-react";
+import { ArrowLeft, BadgeCheck, MapPin, Share2, ShieldCheck, Star, Store } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -197,6 +197,17 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                 </>
               )}
             </p>
+            {product.protection ? (
+              <p className="mt-0.5 text-sm text-[var(--color-muted-foreground)]">
+                {t("inclProtection", { fee: formatFee(product.protection, tFormat) })}
+              </p>
+            ) : null}
+            {product.protection ? (
+              <p className="mt-3 flex items-start gap-2 rounded-xl bg-[var(--color-visit-bg)] px-3 py-2.5 text-sm leading-relaxed">
+                <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--color-visit)]" />
+                <span>{t("protectionNote", { shop: product.seller.business_name })}</span>
+              </p>
+            ) : null}
             <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-[var(--color-muted-foreground)]">
               {t(`availability.${product.availability}`)}
               {product.condition === "used" ? (

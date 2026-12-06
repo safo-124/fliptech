@@ -176,13 +176,19 @@ def _chats():
 
 
 def _product_card(product, request):
+    from .fees import shown_price
+
     if product is None:
         return None
     first = next(iter(product.photos.all()), None)
     return {
         "id": product.pk,
         "name": product.name,
-        "price": f"{product.price:.2f}" if product.price is not None else None,
+        "price": (
+            f"{shown_price(product.price, product.seller):.2f}"
+            if product.price is not None
+            else None
+        ),
         "photo": public_url(first.image.url, request) if first and first.image else None,
     }
 
@@ -211,7 +217,9 @@ def _course_card(enquiry):
     }
 
 
-def _message(message, request):
+def _message(message, request, shop=False):
+    from .contact_guard import outside_payment_in
+
     return {
         "id": message.pk,
         "sender": message.sender,
@@ -220,6 +228,10 @@ def _message(message, request):
         "product": _product_card(message.product, request),
         "course": _course_card(message.enquiry),
         "created_at": message.created_at,
+        # A shop-chat message about paying outside the site, shown with a
+        # warning under it (each side words it its own way). Worked out as
+        # it is read, so it covers old messages too.
+        "warning": "outside_payment" if shop and outside_payment_in(message.body) else None,
     }
 
 
@@ -282,7 +294,7 @@ def _summary(conversation, side, request):
         # Off in a shop chat, for both sides (NumbersPrivate).
         "can_share_number": _may_share_number(conversation),
         "business": business,
-        "last": _message(last, request) if last else None,
+        "last": _message(last, request, shop=business["kind"] == "shop") if last else None,
         "unread": _unread(conversation, side),
         "last_message_at": conversation.last_message_at,
     }
@@ -291,14 +303,17 @@ def _summary(conversation, side, request):
 def _thread(conversation, side, request):
     messages = list(
         conversation.messages.select_related(
-            "product", "enquiry", "enquiry__programme", "enquiry__intake"
+            "product", "product__seller", "enquiry", "enquiry__programme", "enquiry__intake"
         ).prefetch_related("product__photos")
     )[-PAGE:]
     from .chat_orders import cards
 
     return {
         **_summary(conversation, side, request),
-        "messages": [_message(message, request) for message in messages],
+        "messages": [
+            _message(message, request, shop=conversation.seller_id is not None)
+            for message in messages
+        ],
         # A shop chat's paid orders, shown as cards among the messages by
         # their paid_at (chat_orders.py). Empty for a workshop chat.
         "orders": cards(conversation, side, request),
