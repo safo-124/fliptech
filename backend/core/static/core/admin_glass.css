@@ -1,0 +1,402 @@
+/*
+ * The glass look, loaded last on every back-office page (base_site.html).
+ *
+ * Like a desktop app: soft purple, pink and blue light behind everything, and
+ * every surface a sheet of frosted glass over it. It works by re-pointing the
+ * tokens the other stylesheets already use, inside the content area and the
+ * sidebar, so each page's own design keeps its layout and just turns to glass.
+ * Popups and widgets drawn outside the content (calendars, autocompletes) keep
+ * solid backgrounds, so nothing floating over the page is hard to read.
+ *
+ * No images and no web font: the light is three CSS gradients. Where a person
+ * has asked for less transparency, the glass turns solid.
+ */
+
+/* ----------------------------------------------------------------- tokens */
+
+:root {
+  --glass-bg: #ece6f7;
+  --glass-blob-1: rgb(139 92 246 / 0.42);
+  --glass-blob-2: rgb(244 114 182 / 0.34);
+  --glass-blob-3: rgb(56 189 248 / 0.26);
+  --glass-surface: rgb(255 255 255 / 0.58);
+  --glass-surface-strong: rgb(255 255 255 / 0.78);
+  --glass-edge: rgb(255 255 255 / 0.85);
+  --glass-line: rgb(27 21 48 / 0.08);
+  --glass-shadow: 0 10px 30px -12px rgb(42 11 92 / 0.22);
+  --glass-blur: blur(24px) saturate(170%);
+  --glass-ink: #1b1530;
+  --glass-ink-soft: #4a4360;
+}
+
+:root[data-theme="dark"] {
+  --glass-bg: #120d20;
+  --glass-blob-1: rgb(139 92 246 / 0.32);
+  --glass-blob-2: rgb(244 114 182 / 0.18);
+  --glass-blob-3: rgb(56 189 248 / 0.14);
+  --glass-surface: rgb(36 28 58 / 0.55);
+  --glass-surface-strong: rgb(36 28 58 / 0.82);
+  --glass-edge: rgb(255 255 255 / 0.1);
+  --glass-line: rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.5);
+  --glass-ink: #f3effc;
+  --glass-ink-soft: #b9b0cf;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --glass-bg: #120d20;
+    --glass-blob-1: rgb(139 92 246 / 0.32);
+    --glass-blob-2: rgb(244 114 182 / 0.18);
+    --glass-blob-3: rgb(56 189 248 / 0.14);
+    --glass-surface: rgb(36 28 58 / 0.55);
+    --glass-surface-strong: rgb(36 28 58 / 0.82);
+    --glass-edge: rgb(255 255 255 / 0.1);
+    --glass-line: rgb(255 255 255 / 0.08);
+    --glass-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.5);
+    --glass-ink: #f3effc;
+    --glass-ink-soft: #b9b0cf;
+  }
+}
+
+/* -------------------------------------------------------- the light behind */
+
+body:not(.popup) {
+  background-color: var(--glass-bg);
+  background-image:
+    radial-gradient(42rem 42rem at 6% -8%, var(--glass-blob-1), transparent 62%),
+    radial-gradient(36rem 36rem at 100% 22%, var(--glass-blob-2), transparent 62%),
+    radial-gradient(40rem 40rem at 45% 112%, var(--glass-blob-3), transparent 62%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+/* ------------------------------------------- content: every surface glass */
+
+#content {
+  --card: var(--glass-surface);
+  --border: var(--glass-edge);
+  --muted: color-mix(in oklch, var(--glass-surface-strong) 70%, transparent);
+  --shadow-xs: var(--glass-shadow);
+  --shadow-sm: var(--glass-shadow);
+}
+
+/* Lines inside a card are fine dark hairlines, not white edges; and table
+   rows, which Django paints with the page colour, let the glass through. */
+#content :is(table, tr, td, th, .form-row, .paginator, #toolbar, .actions) {
+  --border: var(--glass-line);
+}
+#content table {
+  --background: transparent;
+  --body-bg: transparent;
+  --darkened-bg: rgb(255 255 255 / 0.18);
+}
+
+#content .module,
+#content fieldset.module,
+#content .inline-group,
+#content #changelist .changelist-form-container,
+#content #changelist-filter,
+#content .bo-glass,
+#content .selector-available,
+#content .selector-chosen {
+  background: var(--glass-surface) !important;
+  border: 1px solid var(--glass-edge) !important;
+  border-radius: 18px;
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+#content .bo-glass { border-radius: 18px; }
+
+/* A card inside a card is not blurred twice. */
+#content :is(.module, .bo-glass, .changelist-form-container) :is(.module, fieldset.module) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* Table headers and toolbars sit on the glass, not on white bands. */
+#content #changelist :is(#toolbar, .xfull, .actions, .results, .paginator),
+#content #result_list thead th,
+#content .module h2,
+#content .module caption,
+#content fieldset.module > h2 {
+  background: transparent !important;
+}
+#content #result_list tbody tr:hover,
+#content #changelist table tbody tr:hover {
+  background: color-mix(in oklch, var(--glass-surface-strong) 75%, transparent);
+}
+#content #result_list tbody tr.selected { background: color-mix(in oklch, var(--brand-violet) 14%, transparent); }
+
+/* Fields: frosted, with a clear edge so they still read as fields. */
+#content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]), select, textarea) {
+  background-color: var(--glass-surface-strong);
+  border-color: color-mix(in oklch, var(--glass-ink) 16%, transparent);
+}
+
+/* Buttons: the brand purple, lifted a little off the glass. */
+#content :is(.submit-row input.default, .submit-row input[name="_save"], .button.default, input.default) {
+  box-shadow: 0 6px 16px -4px color-mix(in oklch, var(--brand-fill) 45%, transparent);
+}
+#content :is(.button, input[type="submit"], input[type="button"], .submit-row a, .object-tools a):not(.default) {
+  border-radius: 10px;
+}
+
+/* Segmented tabs, like a desktop app's: one tray, the chosen one raised. */
+#content .bo-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 12px;
+  background: color-mix(in oklch, var(--glass-ink) 7%, transparent);
+}
+#content .bo-seg a,
+#content .bo-seg a:visited {
+  padding: 7px 13px;
+  border: 0 !important;
+  border-radius: 9px;
+  background: transparent !important;
+  color: var(--glass-ink-soft) !important;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+#content .bo-seg a:hover { color: var(--glass-ink) !important; }
+#content .bo-seg a.on,
+#content .bo-seg a.on:visited {
+  background: var(--glass-surface-strong) !important;
+  color: var(--glass-ink) !important;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(27 21 48 / 0.14);
+}
+
+/* --------------------------------------------- top bar: a strip of glass */
+
+@media (min-width: 768px) {
+  body:not(.login):not(.popup) #container::before {
+    background: color-mix(in oklch, var(--glass-surface) 70%, transparent);
+    border-bottom: 1px solid var(--glass-edge);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+  body:not(.login):not(.popup) #toggle-nav-sidebar {
+    background: var(--glass-surface-strong);
+    border-color: var(--glass-edge);
+  }
+}
+#user-tools #logout-form button {
+  background: var(--glass-surface-strong);
+  border-color: var(--glass-edge);
+}
+
+/* ---------------------------------------------- sidebar: light glass panel */
+
+#nav-sidebar {
+  --background: rgb(255 255 255 / 0.5);
+  --foreground: var(--glass-ink);
+  --muted: rgb(88 28 177 / 0.08);
+  --muted-foreground: var(--glass-ink-soft);
+  --border: rgb(27 21 48 / 0.08);
+  --input: rgb(27 21 48 / 0.12);
+  --card: rgb(255 255 255 / 0.6);
+  --ring: var(--brand-violet);
+  --link-fg: var(--glass-ink);
+  --link-hover-color: var(--brand-strong);
+  --sidebar-foreground: var(--glass-ink);
+  --sidebar-accent: rgb(88 28 177 / 0.1);
+  --sidebar-accent-foreground: var(--brand-strong);
+  --sidebar-border: var(--glass-edge);
+  background: rgb(255 255 255 / 0.34);
+  border-right: 1px solid var(--glass-edge);
+  color: var(--glass-ink);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+:root[data-theme="dark"] #nav-sidebar {
+  --background: rgb(255 255 255 / 0.06);
+  --muted: rgb(255 255 255 / 0.08);
+  --border: rgb(255 255 255 / 0.08);
+  --input: rgb(255 255 255 / 0.14);
+  --card: rgb(255 255 255 / 0.06);
+  --sidebar-accent: rgb(255 255 255 / 0.1);
+  --sidebar-accent-foreground: #fff;
+  --link-hover-color: #fff;
+  background: rgb(22 16 38 / 0.5);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #nav-sidebar {
+    --background: rgb(255 255 255 / 0.06);
+    --muted: rgb(255 255 255 / 0.08);
+    --border: rgb(255 255 255 / 0.08);
+    --input: rgb(255 255 255 / 0.14);
+    --card: rgb(255 255 255 / 0.06);
+    --sidebar-accent: rgb(255 255 255 / 0.1);
+    --sidebar-accent-foreground: #fff;
+    --link-hover-color: #fff;
+    background: rgb(22 16 38 / 0.5);
+  }
+}
+
+/* The mark keeps its own colours; a purple tile behind it, as on the site. */
+#nav-sidebar .sb-mark {
+  background: url("brand-mark.svg") center / 26px no-repeat, rgb(255 255 255 / 0.85) !important;
+  box-shadow: 0 4px 12px -4px rgb(88 28 177 / 0.35), inset 0 0 0 1px rgb(88 28 177 / 0.12);
+}
+#nav-sidebar .sb-brand-sub {
+  background: linear-gradient(90deg, var(--brand), var(--brand-pink));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+#nav-sidebar .sb-item.is-active,
+#nav-sidebar .sb-nav tr.current-model,
+#nav-sidebar .sb-app-model.is-active {
+  background: color-mix(in oklch, var(--brand) 14%, transparent) !important;
+  box-shadow: none;
+  color: var(--brand-strong);
+  font-weight: 700;
+}
+:root[data-theme="dark"] #nav-sidebar :is(.sb-item.is-active, .sb-app-model.is-active) { color: #fff; }
+#nav-filter { color: var(--glass-ink); }
+#nav-filter::placeholder { color: var(--glass-ink-soft); }
+#nav-sidebar kbd {
+  background: rgb(255 255 255 / 0.7);
+  border-color: rgb(27 21 48 / 0.1);
+  color: var(--glass-ink-soft);
+}
+:root[data-theme="dark"] #nav-filter,
+:root[data-theme="dark"] #nav-filter::placeholder { color: #fff; }
+:root[data-theme="dark"] #nav-sidebar kbd { background: rgb(255 255 255 / 0.1); color: rgb(255 255 255 / 0.7); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #nav-filter,
+  :root:not([data-theme="light"]) #nav-filter::placeholder { color: #fff; }
+  :root:not([data-theme="light"]) #nav-sidebar kbd { background: rgb(255 255 255 / 0.1); color: rgb(255 255 255 / 0.7); }
+}
+#nav-sidebar .sb-count--work { background: #db2777; color: #fff; }
+
+/* On a phone the sidebar is a drawer over the page: more solid, to read. */
+@media (max-width: 767px) {
+  #nav-sidebar { background: rgb(255 255 255 / 0.78); }
+  :root[data-theme="dark"] #nav-sidebar { background: rgb(22 16 38 / 0.9); }
+}
+
+/* -------------------------------------------- pop-up messages (toasts) */
+
+.bo-toasts {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1000;
+  width: min(380px, calc(100vw - 32px));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bo-toast {
+  --toast-accent: var(--brand);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 12px 12px 14px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.9);
+  border: 1px solid rgb(255 255 255 / 0.95);
+  box-shadow: 0 14px 36px -8px rgb(27 21 48 / 0.28), 0 2px 6px rgb(27 21 48 / 0.06);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  color: #1b1530;
+  font-size: 13.5px;
+  line-height: 1.4;
+  transition: transform 0.35s cubic-bezier(0.21, 1.02, 0.73, 1), opacity 0.3s ease;
+}
+:root[data-theme="dark"] .bo-toast {
+  background: rgb(30 23 48 / 0.92);
+  border-color: rgb(255 255 255 / 0.1);
+  color: #f3effc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .bo-toast {
+    background: rgb(30 23 48 / 0.92);
+    border-color: rgb(255 255 255 / 0.1);
+    color: #f3effc;
+  }
+}
+.bo-toast.success { --toast-accent: #059669; }
+.bo-toast.warning { --toast-accent: #d97706; }
+.bo-toast.error { --toast-accent: #dc2626; }
+.bo-toast.info, .bo-toast.debug { --toast-accent: #0284c7; }
+.bo-toast-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 0;
+  border-radius: 999px;
+  background: var(--toast-accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+.bo-toast-text { flex: 1; min-width: 0; padding-top: 1px; font-weight: 500; overflow-wrap: anywhere; }
+.bo-toast-text a { color: inherit; font-weight: 700; text-decoration: underline; }
+.bo-toast-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -3px -3px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.55;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.bo-toast-close:hover, .bo-toast-close:focus-visible { opacity: 1; background: rgb(127 127 127 / 0.14); }
+.bo-toast-close:focus-visible { outline: 2px solid var(--brand-violet); outline-offset: 1px; }
+
+/* With the script running: a stack, newest in front, opening on hover. */
+.bo-toasts.is-stacked { display: block; height: var(--stack-height, auto); transition: height 0.3s ease; }
+.bo-toasts.is-stacked .bo-toast {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  transform: translateY(var(--y, 0)) scale(var(--s, 1));
+  transform-origin: bottom center;
+  opacity: var(--o, 1);
+}
+.bo-toasts.is-stacked .bo-toast.is-entering { transform: translateY(110%); opacity: 0; }
+.bo-toasts.is-stacked .bo-toast.is-leaving { transform: translateX(110%); opacity: 0; }
+
+@media (max-width: 767px) {
+  .bo-toasts { right: 16px; bottom: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bo-toast, .bo-toasts.is-stacked { transition: none; }
+}
+
+/* ------------------------------------------------- less transparency */
+
+@media (prefers-reduced-transparency: reduce) {
+  #content {
+    --card: var(--glass-surface-strong);
+  }
+  #content :is(.module, fieldset.module, .changelist-form-container, #changelist-filter, .bo-glass),
+  #nav-sidebar,
+  .bo-toast {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

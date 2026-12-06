@@ -248,6 +248,25 @@ def _numbers(user, back_office):
     return numbers
 
 
+def _donut(tones):
+    """Three arcs, most urgent first, for the to-do ring (radius 46)."""
+    circumference, offset, arcs = 289.0, 0.0, []
+    total = sum(tones.values())
+    for tone, label in ((RED, "Urgent"), (AMBER, "Soon"), (BLUE, "When you can")):
+        length = round(circumference * tones[tone] / total, 1) if total else 0
+        arcs.append(
+            {
+                "tone": tone,
+                "label": label,
+                "count": tones[tone],
+                "dash": f"{length} {circumference}",
+                "offset": round(-offset, 1),
+            }
+        )
+        offset += length
+    return arcs
+
+
 def build(request, back_office):
     """Everything the Today page shows, for this request's user."""
     user = request.user
@@ -273,8 +292,13 @@ def build(request, back_office):
     now = timezone.localtime()
     part = "morning" if now.hour < 12 else "afternoon" if now.hour < 17 else "evening"
     name = user.first_name or user.get_username()
+    tones = {RED: 0, AMBER: 0, BLUE: 0}
+    for group in groups:
+        for line in group["lines"]:
+            tones[line["tone"]] += line["count"]
     return {
         "greeting": f"Good {part}, {name}",
+        "tones": _donut(tones),
         "date": now,
         "groups": groups,
         "total": sum(line["count"] for group in groups for line in group["lines"]),

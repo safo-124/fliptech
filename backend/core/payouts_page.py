@@ -111,7 +111,8 @@ def try_again(order_id):
     except paystack.PaystackError as exc:
         return "error", f"Paystack: {exc}"
     if order.payout == Order.Payout.FAILED:
-        return "error", f"Still not sent: {order.transfer_note or 'no reason given'}."
+        reason = (order.transfer_note or "no reason given").rstrip(".")
+        return "error", f"Still not sent: {reason}."
     if order.payout == Order.Payout.RELEASED:
         return "success", f"Sent to {order.seller.business_name}."
     return "success", f"On its way to {order.seller.business_name}; Paystack confirms it shortly."
