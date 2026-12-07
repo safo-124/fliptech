@@ -98,3 +98,4 @@ def test_messages_show_as_pop_ups_not_bars(client, django_user_model, shop):  # 
     assert "Still not sent:" in page and ".." not in page.split("Still not sent:")[1][:120]
     assert 'class="messagelist"' not in page
     assert "admin_toasts.js" in page and "admin_glass.css" in page
+    assert "admin_lists.js" in page

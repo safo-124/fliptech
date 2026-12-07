@@ -116,7 +116,8 @@ body:not(.popup) {
 }
 
 /* Table headers and toolbars sit on the glass, not on white bands. */
-#content #changelist :is(#toolbar, .xfull, .actions, .results, .paginator),
+#content #changelist :is(#toolbar, .xfull, .results, .paginator),
+#content #changelist .actions,
 #content #result_list thead th,
 #content .module h2,
 #content .module caption,
@@ -400,3 +401,414 @@ body:not(.popup) {
     backdrop-filter: none;
   }
 }
+
+/* ===================================================================== */
+/* Tables, on every list page (with core/admin_lists.js)                  */
+/* ===================================================================== */
+/*
+ * Like a list in a desktop app: one rounded search field, the date as a
+ * segmented switch, filters in a pop-over with the ones in use as chips,
+ * taller rows with fine lines and no column rules, rounded checkboxes, and
+ * the actions in a floating bar that appears only once something is ticked.
+ * Without the script everything still works in Django's own layout.
+ */
+
+/* ---------------------------------------------------- search and toolbar */
+
+#changelist #toolbar,
+#changelist .bo-listbar {
+  padding: 14px 16px 10px;
+  border-bottom: 0 !important;
+}
+#changelist #toolbar form#changelist-search > div,
+#changelist .bo-listbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+#content #changelist #toolbar #searchbar {
+  flex: 1 1 18rem;
+  max-width: none;
+  min-height: 40px;
+  border-radius: 999px;
+  padding-left: 40px;
+  border: 1px solid var(--glass-edge);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6382' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E")
+      14px center / 16px no-repeat,
+    var(--glass-surface-strong);
+  box-shadow: inset 0 1px 2px rgb(27 21 48 / 0.06);
+}
+#content #changelist #toolbar #searchbar:focus {
+  border-color: var(--brand-violet);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--brand-violet) 18%, transparent);
+}
+/* Enter searches; the button and the help line stay for screen readers. */
+#changelist.bo-lists #toolbar input[type="submit"],
+#changelist.bo-lists #toolbar #searchbar_helptext {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#changelist #toolbar br.clear { display: none; }
+#changelist #toolbar .small.quiet { order: 5; flex-basis: 100%; margin: 0 4px; }
+
+.bo-filter-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-surface-strong);
+  color: var(--glass-ink);
+  font: 600 13px var(--font-family-primary);
+  cursor: pointer;
+}
+.bo-filter-button[hidden] { display: none; }
+.bo-filter-button:hover { border-color: color-mix(in oklch, var(--brand-violet) 45%, transparent); }
+.bo-filter-button[aria-expanded="true"] { background: var(--glass-ink); color: var(--glass-bg); }
+.bo-filter-button svg { width: 15px; height: 15px; }
+.bo-filter-button b {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--brand-fill);
+  color: #fff;
+  font-size: 11px;
+  box-sizing: border-box;
+}
+
+/* Filters in use, each a chip whose × removes it. */
+.bo-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
+.bo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 5px 4px 12px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--brand) 13%, transparent);
+  color: var(--brand-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+#content a.bo-chip-x, #content a.bo-chip-x:visited {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--brand) 18%, transparent);
+  color: var(--brand-strong);
+  font-size: 14px;
+  line-height: 1;
+  text-decoration: none;
+}
+#content a.bo-chip-x:hover { background: var(--brand-fill); color: #fff; }
+
+/* ------------------------------------------- date: a segmented switch */
+
+#changelist nav.toplinks,
+#changelist .xfull ul.toplinks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 0 16px 10px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--glass-ink) 7%, transparent);
+  border: 0;
+}
+#changelist .xfull { padding: 0; background: transparent !important; border: 0 !important; }
+#content #changelist :is(nav.toplinks a, .xfull ul.toplinks a),
+#content #changelist :is(nav.toplinks a, .xfull ul.toplinks a):visited {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--glass-ink-soft) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+#content #changelist :is(nav.toplinks a, .xfull ul.toplinks a):hover { color: var(--glass-ink) !important; }
+#content #changelist nav.toplinks a:last-child:not(.date-back),
+#content #changelist .xfull ul.toplinks li:last-child a {
+  background: var(--glass-surface-strong);
+  color: var(--glass-ink) !important;
+  box-shadow: 0 1px 3px rgb(27 21 48 / 0.14);
+}
+
+/* --------------------------------------------------------------- rows */
+
+#content #result_list { border-collapse: separate; border-spacing: 0; }
+#content #result_list thead th {
+  padding: 11px 16px !important;
+  background: color-mix(in oklch, var(--glass-surface-strong) 55%, transparent) !important;
+  color: var(--glass-ink-soft) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  border-top: 1px solid var(--glass-line);
+  border-bottom: 1px solid var(--glass-line) !important;
+}
+#content #result_list thead th.sorted { color: var(--brand-strong) !important; }
+#content #result_list :is(td, th) {
+  border-left: 0 !important;
+  border-right: 0 !important;
+}
+#content #result_list tbody :is(td, th) {
+  padding-top: 15px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--glass-line) !important;
+  background: transparent;
+}
+#content #result_list tbody tr:last-child :is(td, th) { border-bottom: 0 !important; }
+#content #result_list tbody tr { transition: background-color 0.12s; }
+#content #result_list tbody tr:hover :is(td, th) {
+  background: color-mix(in oklch, var(--glass-surface-strong) 80%, transparent) !important;
+}
+#content #result_list tbody tr.selected :is(td, th) {
+  background: color-mix(in oklch, var(--brand-violet) 12%, transparent) !important;
+}
+#content #result_list tbody th a:hover { text-decoration: none; }
+
+/* Long text stops at the column's edge, the full text on hover. */
+#content #result_list .bo-trunc {
+  max-width: 24rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Rounded checkboxes in the brand colour. */
+#content #changelist :is(#result_list input[type="checkbox"], #action-toggle) {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid color-mix(in oklch, var(--glass-ink) 28%, transparent);
+  border-radius: 6px;
+  background: var(--glass-surface-strong);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+#content #changelist :is(#result_list input[type="checkbox"], #action-toggle):checked {
+  border-color: var(--brand-fill);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E")
+      center / 13px no-repeat,
+    var(--brand-fill);
+}
+#content #changelist :is(#result_list input[type="checkbox"], #action-toggle):focus-visible {
+  outline: 2px solid var(--brand-violet);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------- pages: a switch */
+
+#content #changelist .paginator {
+  justify-content: space-between;
+  border-top: 1px solid var(--glass-line) !important;
+  background: transparent !important;
+}
+.bo-pages {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in oklch, var(--glass-ink) 7%, transparent);
+}
+#content #changelist .bo-pages :is(a, .this-page) {
+  min-width: 30px;
+  height: 28px;
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+#content #changelist .bo-pages a:link,
+#content #changelist .bo-pages a:visited { color: var(--glass-ink-soft); }
+#content #changelist .bo-pages a:hover { background: var(--glass-surface-strong); color: var(--glass-ink); }
+#content #changelist .bo-pages .this-page {
+  background: var(--glass-surface-strong);
+  color: var(--glass-ink);
+  box-shadow: 0 1px 3px rgb(27 21 48 / 0.14);
+}
+
+/* --------------------------------------------- filters in a pop-over */
+
+#changelist.bo-filter-pop { display: block !important; }
+#changelist.bo-filter-pop .changelist-form-container { width: 100% !important; max-width: none !important; }
+#content #changelist.bo-filter-pop #changelist-filter {
+  position: fixed !important;
+  z-index: 900;
+  top: 76px;
+  right: 24px;
+  width: min(320px, calc(100vw - 32px)) !important;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  margin: 0 !important;
+  display: none !important;
+  background: var(--glass-surface-strong) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: 0 24px 60px -10px rgb(42 11 92 / 0.38) !important;
+}
+#content #changelist.bo-filter-pop.bo-filter-open #changelist-filter { display: block !important; }
+/* Inside the pop-over: grouped lists with a tick, like Settings. */
+#changelist.bo-filter-pop #changelist-filter ul {
+  margin: 0 12px 8px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: color-mix(in oklch, var(--glass-ink) 4%, transparent);
+}
+#changelist.bo-filter-pop #changelist-filter li + li a { border-top: 1px solid var(--glass-line) !important; }
+#content #changelist.bo-filter-pop #changelist-filter li a {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 0;
+  color: var(--glass-ink) !important;
+}
+#content #changelist.bo-filter-pop #changelist-filter li.selected a {
+  background: transparent;
+  color: var(--glass-ink) !important;
+  font-weight: 700;
+}
+#content #changelist.bo-filter-pop #changelist-filter li.selected a::after {
+  content: "✓";
+  color: var(--brand);
+  font-weight: 800;
+}
+
+/* --------------------------------- actions: a bar once rows are ticked */
+
+#changelist.bo-lists .actions { display: none !important; }
+#content #changelist.bo-lists.bo-has-selection .actions {
+  position: fixed;
+  z-index: 950;
+  left: var(--bo-bar-centre, 50%);
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex !important;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  overflow-x: auto;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid rgb(255 255 255 / 0.12) !important;
+  border-radius: 16px;
+  background: rgb(27 21 48 / 0.88) !important;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 16px 40px rgb(27 21 48 / 0.38);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+  animation: bo-bar-in 0.25s cubic-bezier(0.21, 1.02, 0.73, 1);
+}
+@keyframes bo-bar-in { from { transform: translate(-50%, 140%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #changelist.bo-has-selection .actions { animation: none; } }
+#content #changelist.bo-has-selection .actions [hidden] { display: none !important; }
+#changelist.bo-has-selection .actions .action-counter { color: #fff; font-weight: 700; padding-right: 4px; }
+#changelist.bo-has-selection .actions :is(.question, .all, .clear) { color: rgb(255 255 255 / 0.8); }
+#content #changelist.bo-has-selection .actions :is(.question, .clear) a { color: #d8c8ff !important; }
+#changelist.bo-has-selection .actions .bo-bar-sep { width: 1px; height: 20px; flex: none; background: rgb(255 255 255 / 0.2); }
+#content #changelist.bo-has-selection .actions :is(.bo-action, button.button) {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.13);
+  color: #fff;
+  font: 600 12.5px var(--font-family-primary);
+  cursor: pointer;
+  box-shadow: none;
+  max-width: 15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#content #changelist.bo-has-selection .actions :is(.bo-action, button.button):hover { background: rgb(255 255 255 / 0.24); }
+#content #changelist.bo-has-selection .actions .bo-action.danger { color: #fecaca; }
+#content #changelist.bo-has-selection .actions .bo-action.is-armed { background: #f59e0b; color: #1b1530; max-width: 22rem; }
+#content #changelist.bo-has-selection .actions label { color: rgb(255 255 255 / 0.8); gap: 6px; }
+#content #changelist.bo-has-selection .actions label select {
+  min-width: 0;
+  max-width: 12rem;
+  min-height: 32px;
+  border-radius: 9px;
+  border: 0;
+  background-color: rgb(255 255 255 / 0.13);
+  color: #fff;
+}
+#content #changelist.bo-has-selection .actions label select option { color: #1b1530; }
+#content #changelist.bo-has-selection .actions .bo-clear {
+  width: 32px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.75);
+  font-size: 17px;
+  cursor: pointer;
+}
+#content #changelist.bo-has-selection .actions .bo-clear:hover { background: rgb(255 255 255 / 0.13); color: #fff; }
+/* Room at the end of the list so the bar never covers the last row. */
+#changelist.bo-has-selection .changelist-form-container { margin-bottom: 84px; }
+@media (max-width: 767px) {
+  #content #changelist.bo-lists.bo-has-selection .actions {
+    left: 16px;
+    right: 16px;
+    bottom: 12px;
+    transform: none;
+    flex-wrap: wrap;
+    white-space: normal;
+    animation: none;
+  }
+  #changelist.bo-has-selection .actions .bo-bar-sep { display: none; }
+}
+
+/* ------------------------------------- the other tables on the site */
+
+#content table thead th {
+  text-transform: none;
+  letter-spacing: 0;
+}
+#content .module table :is(td, th) { border-left: 0; border-right: 0; }
+
+/* The blur moves onto a layer behind the list card: a blurred element would
+   otherwise hold the floating actions bar and the filter pop-over inside it
+   instead of over the page. */
+#content #changelist.bo-lists,
+#content #changelist.bo-lists .changelist-form-container {
+  position: relative;
+  isolation: isolate;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#content #changelist.bo-lists .changelist-form-container::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  pointer-events: none;
+}
+#content #changelist.bo-lists { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+#content #changelist.bo-lists .changelist-form-container { overflow: visible; }
+#content #changelist.bo-lists .changelist-form-container .results { border-radius: 0; }
+#content #result_list :is(td, th) { box-shadow: none !important; }
+#changelist.bo-lists #toolbar label[for="searchbar"] { display: none !important; }
