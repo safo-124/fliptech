@@ -45,14 +45,14 @@
 {% block content %}
 <div id="content-main">
   <div class="mn-head">
-    <nav class="mn-tabs" aria-label="{% translate 'What to show' %}">
+    <nav class="mn-tabs bo-seg" aria-label="{% translate 'What to show' %}">
       {% for area in money.areas %}
         <a href="?area={{ area }}&days={{ money.days }}" class="{% if area == money.area %}on{% endif %}">
           {% if area == "all" %}{% translate 'Everything' %}{% elif area == "marketplace" %}{% translate 'Marketplace' %}{% elif area == "courses" %}{% translate 'Courses' %}{% else %}{% translate 'Fees to Fliiptech' %}{% endif %}
         </a>
       {% endfor %}
     </nav>
-    <nav class="mn-days" aria-label="{% translate 'How far back' %}">
+    <nav class="mn-days bo-seg" aria-label="{% translate 'How far back' %}">
       {% for days in day_choices %}
         <a href="?area={{ money.area }}&days={{ days }}" class="{% if days == money.days %}on{% endif %}">
           {% if days == 1 %}{% translate 'Today' %}{% else %}{% blocktranslate %}{{ days }} days{% endblocktranslate %}{% endif %}
@@ -62,11 +62,11 @@
   </div>
 
   <div class="mn-kpis">
-    <div class="mn-kpi"><div class="k">{% translate 'Came in' %}</div><div class="v">GH₵{{ money.came_in }}</div><div class="s">{% blocktranslate count counter=money.count %}{{ counter }} payment{% plural %}{{ counter }} payments{% endblocktranslate %}</div></div>
-    <div class="mn-kpi"><div class="k">{% translate 'Fliiptech kept' %}</div><div class="v">GH₵{{ money.kept }}</div><div class="s">{% blocktranslate with m=money.commission c=money.course_commission %}{{ m }}% of goods, {{ c }}% of courses, and fees{% endblocktranslate %}</div></div>
-    <div class="mn-kpi"><div class="k">{% translate 'Held for buyers' %}</div><div class="v">GH₵{{ money.held }}</div><div class="s">{% translate 'Waiting for “I got it”, now' %}</div></div>
-    <div class="mn-kpi"><div class="k">{% translate 'Paid out' %}</div><div class="v">GH₵{{ money.paid_out }}</div><div class="s">{% translate 'To sellers and trainers' %}</div></div>
-    <div class="mn-kpi"><div class="k">{% translate 'Refunded' %}</div><div class="v">GH₵{{ money.refunded }}</div><div class="s">{% translate 'To buyers' %}</div></div>
+    <div class="mn-kpi bo-glass"><div class="k">{% translate 'Came in' %}</div><div class="v">GH₵{{ money.came_in }}</div><div class="s">{% blocktranslate count counter=money.count %}{{ counter }} payment{% plural %}{{ counter }} payments{% endblocktranslate %}</div></div>
+    <div class="mn-kpi bo-glass"><div class="k">{% translate 'Fliiptech kept' %}</div><div class="v">GH₵{{ money.kept }}</div><div class="s">{% blocktranslate with m=money.commission c=money.course_commission %}{{ m }}% of goods, {{ c }}% of courses, and fees{% endblocktranslate %}</div></div>
+    <div class="mn-kpi bo-glass"><div class="k">{% translate 'Held for buyers' %}</div><div class="v">GH₵{{ money.held }}</div><div class="s">{% translate 'Waiting for “I got it”, now' %}</div></div>
+    <div class="mn-kpi bo-glass"><div class="k">{% translate 'Paid out' %}</div><div class="v">GH₵{{ money.paid_out }}</div><div class="s">{% translate 'To sellers and trainers' %}</div></div>
+    <div class="mn-kpi bo-glass"><div class="k">{% translate 'Refunded' %}</div><div class="v">GH₵{{ money.refunded }}</div><div class="s">{% translate 'To buyers' %}</div></div>
   </div>
 
   <div class="mn-cols">
@@ -90,7 +90,7 @@
       </table>
     </div>
     <div>
-      <div class="mn-att">
+      <div class="mn-att bo-glass">
         <h2>{% translate 'Needs a look' %}</h2>
         {% for item in money.attention %}
           <div class="{% if not item.count %}zero{% endif %}">

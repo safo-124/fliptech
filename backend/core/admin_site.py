@@ -157,6 +157,13 @@ class SkillsHubAdminSite(AdminSite):
             "delivery": delivery.status(),
             "activity": activity.recent(request.user)[:8],
         }
+        if request.user.has_perm("marketplace.view_order"):
+            from core import today_charts
+
+            context["charts"] = {
+                "sales": today_charts.sales(),
+                "payouts": today_charts.payouts(),
+            }
         request.current_app = self.name
         return TemplateResponse(request, "admin/today.html", context)
 

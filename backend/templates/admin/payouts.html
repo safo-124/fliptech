@@ -14,7 +14,9 @@
       text-decoration: none; font-size: 13px; color: var(--body-fg);
     }
     .po-tabs a.on, .po-tabs a.on:visited { background: var(--primary, #4b1fa8); border-color: var(--primary, #4b1fa8); color: #fff !important; }
-    .po-table { width: 100%; }
+    .po-card { overflow-x: auto; }
+    .po-table { width: 100%; min-width: 640px; }
+    .po-table th, .po-table td { padding: 12px 16px; }
     .po-table td { vertical-align: top; }
     .po-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .po-quiet { color: var(--body-quiet-color); font-size: 12px; }
@@ -39,7 +41,7 @@
 
 {% block content %}
 <div id="content-main">
-  <nav class="po-tabs" aria-label="{% translate 'Which payouts' %}">
+  <nav class="po-tabs bo-seg" aria-label="{% translate 'Which payouts' %}">
     {% for item in page.tabs %}
       <a href="?tab={{ item.key }}" class="{% if item.key == page.tab %}on{% endif %}">
         {% if item.key == "stuck" %}{% translate 'Stuck' %}{% elif item.key == "held" %}{% translate 'Held' %}{% elif item.key == "problem" %}{% translate 'Problem reported' %}{% else %}{% translate 'Paid (30 days)' %}{% endif %}
@@ -49,6 +51,7 @@
   </nav>
 
   {% if page.rows %}
+    <div class="bo-glass po-card">
     <table class="po-table">
       <thead>
         <tr>
@@ -84,8 +87,9 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
   {% else %}
-    <p class="po-empty">
+    <p class="po-empty bo-glass">
       {% if page.tab == "stuck" %}{% translate 'Nothing stuck. Every payout that was due has gone out.' %}{% else %}{% translate 'Nothing here.' %}{% endif %}
     </p>
   {% endif %}
