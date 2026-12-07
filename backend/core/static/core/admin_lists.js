@@ -169,16 +169,17 @@
     bar.insertBefore(anchor, bar.firstChild);
     if (counter) bar.insertBefore(counter, anchor);
 
-    shown.forEach(function (option) {
+    // Actions run as soon as they are sent (a refund goes to Paystack at
+    // once), so every action but Delete, which has its own confirmation
+    // page, asks for a second tap first.
+    function actionButton(option) {
       var label = option.textContent.replace(/\bselected\s+/i, "").trim();
       label = label.charAt(0).toUpperCase() + label.slice(1);
       var b = el("button", { type: "button", "class": "bo-action" + (option.value === "delete_selected" ? " danger" : "") });
       b.textContent = label;
-      // Actions run as soon as they are sent (a refund goes to Paystack at
-      // once), so every button but Delete, which has its own confirmation
-      // page, asks for a second tap first.
       var armed = null;
-      b.addEventListener("click", function () {
+      b.addEventListener("click", function (event) {
+        event.stopPropagation();
         if (option.value !== "delete_selected" && !armed) {
           b.textContent = "Tap again: " + label;
           b.classList.add("is-armed");
@@ -194,14 +195,47 @@
         if (form.requestSubmit) form.requestSubmit(go);
         else go.click();
       });
-      bar.insertBefore(b, select.closest("label") || select);
-    });
+      return b;
+    }
+
+    var place = select.closest("label") || select;
+    shown.forEach(function (option) { bar.insertBefore(actionButton(option), place); });
+
+    // The rest in a "More" menu of the same buttons, instead of the
+    // system's drop-down (unreadable in dark mode on some computers).
+    var rest = options.filter(function (option) { return shown.indexOf(option) === -1; });
     var label = select.closest("label");
-    if (options.length === shown.length) {
-      if (label) label.hidden = true;
-      go.hidden = true;
-    } else if (label && label.firstChild && label.firstChild.nodeType === 3) {
-      label.firstChild.textContent = "More: ";
+    if (label) label.hidden = true;
+    go.hidden = true;
+    if (rest.length) {
+      var more = el("span", { "class": "bo-more" });
+      var toggle = el("button", { type: "button", "class": "bo-action", "aria-haspopup": "true", "aria-expanded": "false" }, "More ▴");
+      var menu = el("div", { "class": "bo-more-menu", role: "menu", hidden: "" });
+      rest.forEach(function (option) {
+        var item = actionButton(option);
+        item.setAttribute("role", "menuitem");
+        menu.appendChild(item);
+      });
+      function setMenu(open) {
+        menu.hidden = !open;
+        toggle.setAttribute("aria-expanded", String(open));
+        if (open) menu.querySelector("button").focus();
+      }
+      toggle.addEventListener("click", function (event) {
+        event.stopPropagation();
+        setMenu(menu.hidden);
+      });
+      document.addEventListener("click", function () { if (!menu.hidden) setMenu(false); });
+      menu.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          setMenu(false);
+          toggle.focus();
+        }
+      });
+      more.appendChild(toggle);
+      more.appendChild(menu);
+      bar.insertBefore(more, place);
     }
 
     var clear = el("button", { type: "button", "class": "bo-clear", "aria-label": "Clear the ticks" }, "×");

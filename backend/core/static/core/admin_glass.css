@@ -88,7 +88,7 @@ body:not(.popup) {
 #content table {
   --background: transparent;
   --body-bg: transparent;
-  --darkened-bg: rgb(255 255 255 / 0.18);
+  --darkened-bg: transparent;
 }
 
 #content .module,
@@ -126,7 +126,7 @@ body:not(.popup) {
 }
 #content #result_list tbody tr:hover,
 #content #changelist table tbody tr:hover {
-  background: color-mix(in oklch, var(--glass-surface-strong) 75%, transparent);
+  background: color-mix(in oklch, var(--brand-violet) 7%, transparent);
 }
 #content #result_list tbody tr.selected { background: color-mix(in oklch, var(--brand-violet) 14%, transparent); }
 
@@ -812,3 +812,90 @@ body:not(.popup) {
 #content #changelist.bo-lists .changelist-form-container .results { border-radius: 0; }
 #content #result_list :is(td, th) { box-shadow: none !important; }
 #changelist.bo-lists #toolbar label[for="searchbar"] { display: none !important; }
+
+/* ===================================================================== */
+/* Fixes after the first week live                                        */
+/* ===================================================================== */
+
+/* The sidebar stays put on long pages. Django sets the page frame to the
+   window's height, so on a long page the content ran past it and the
+   sticky sidebar scrolled away with the frame's end. */
+@media (min-width: 768px) {
+  body:not(.login):not(.popup) #container { height: auto; }
+}
+
+/* Top-bar links keep the theme's colours whatever the computer's own
+   light or dark setting (Django's header colour won there before). */
+#header #user-tools a:link,
+#header #user-tools a:visited {
+  color: var(--glass-ink-soft);
+}
+#header #user-tools a:hover { color: var(--glass-ink); }
+
+/* Links in the dark Lately panel are light. */
+#content .td-live .td-act a:link,
+#content .td-live .td-act a:visited {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.35);
+}
+#content .td-live .td-act a:hover { text-decoration-color: #fff; }
+
+/* A gentler highlight under the pointer, the same in light and dark. */
+#content #result_list tbody tr:hover :is(td, th) {
+  background: color-mix(in oklch, var(--brand-violet) 7%, transparent) !important;
+}
+
+/* Native menus readable in both themes. */
+#content select option { background: #fff; color: #1b1530; }
+
+/* "More" in the actions bar: a glass menu opening upwards. */
+.bo-more { position: relative; display: inline-flex; }
+#content #changelist.bo-has-selection .actions .bo-more-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 16rem;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgb(27 21 48 / 0.94);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: 0 18px 40px rgb(27 21 48 / 0.4);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+#content #changelist.bo-has-selection .actions .bo-more-menu[hidden] { display: none !important; }
+#content #changelist.bo-has-selection .actions .bo-more-menu .bo-action {
+  max-width: none;
+  justify-content: flex-start;
+  text-align: left;
+  background: transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+#content #changelist.bo-has-selection .actions .bo-more-menu .bo-action:hover,
+#content #changelist.bo-has-selection .actions .bo-more-menu .bo-action:focus-visible {
+  background: rgb(255 255 255 / 0.12);
+}
+#content #changelist.bo-has-selection .actions .bo-more-menu .bo-action.is-armed { background: #f59e0b; color: #1b1530; }
+/* The bar lets the More menu open above it. */
+#content #changelist.bo-lists.bo-has-selection .actions { overflow: visible; }
+
+/* The light/dark switch: Django's icons draw a square in the text colour
+   behind the shape (meant to match its dark header) and are sized 24px, so
+   in a 16px box they showed clipped on a coloured square. */
+#user-tools .theme-toggle svg {
+  width: 24px;
+  height: 24px;
+  color: transparent;
+  fill: var(--glass-ink-soft);
+  transform: scale(0.75);
+}
+#user-tools .theme-toggle:hover svg { fill: var(--glass-ink); }
+#user-tools .theme-toggle {
+  background: var(--glass-surface-strong);
+  border-color: var(--glass-edge);
+}

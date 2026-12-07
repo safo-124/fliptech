@@ -32,23 +32,35 @@
     .td-big { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
     .td-up { font-size: 12.5px; font-weight: 700; color: #0b6b3e; }
     .td-down { font-size: 12.5px; font-weight: 700; color: #b42318; }
-    .td-chart { display: block; width: 100%; height: auto; margin-top: 6px; overflow: visible; }
-    .td-chart .area { fill: url(#td-fill); }
-    .td-chart .money { fill: none; stroke: var(--brand-violet); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
-    .td-chart .orders { fill: none; stroke: var(--brand-pink); stroke-width: 2.5; stroke-dasharray: 6 6; stroke-linejoin: round; }
-    .td-chart .grid { stroke: color-mix(in oklch, var(--foreground) 8%, transparent); stroke-width: 1; }
-    .td-chart .now { fill: var(--card); stroke: var(--brand-violet); stroke-width: 3; }
-    .td-axis { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted-foreground); margin-top: 4px; }
-    .td-key { display: flex; gap: 14px; font-size: 12px; color: var(--muted-foreground); }
-    .td-key i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; background: var(--brand-violet); }
-    .td-key i.dash { background: repeating-linear-gradient(90deg, var(--brand-pink) 0 4px, transparent 4px 7px); }
+    /* The graphs: one column per day against two round guide lines. */
+    .td-plot { position: relative; height: 168px; margin: 18px 64px 0 0; border-bottom: 1px solid color-mix(in oklch, var(--foreground) 14%, transparent); }
+    .td-short .td-plot { height: 112px; }
+    .td-tick { position: absolute; left: 0; right: -64px; height: 0; border-top: 1px dashed color-mix(in oklch, var(--foreground) 11%, transparent); }
+    .td-tick em { position: absolute; right: 0; top: -15px; font: 500 11px/1 var(--font-family-primary); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+    .td-cols { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 6px; }
+    .td-col { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; outline: none; cursor: default; }
+    .td-col .bar { width: 100%; max-width: 26px; min-height: 2px; border-radius: 4px 4px 0 0; background: color-mix(in oklch, var(--brand-violet) 58%, transparent); transition: background 0.15s; }
+    .td-col.today .bar { background: var(--brand-violet); }
+    .td-col.zero .bar { visibility: hidden; }
+    .td-col:hover .bar, .td-col:focus-visible .bar { background: var(--brand-strong, var(--brand-violet)); }
+    .td-col:focus-visible { box-shadow: inset 0 0 0 2px var(--ring, var(--brand-violet)); border-radius: 6px; }
+    .td-col .tip { position: absolute; bottom: calc(100% + 6px); left: 50%; z-index: 3; transform: translate(-50%, 4px); padding: 6px 10px; border-radius: 10px; background: rgb(27 21 48 / 0.92); color: rgb(255 255 255 / 0.78); font-size: 11.5px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s, transform 0.12s; box-shadow: 0 6px 18px rgb(27 21 48 / 0.22); }
+    .td-col .tip b { display: block; color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .td-col:hover .tip, .td-col:focus-visible .tip { opacity: 1; transform: translate(-50%, 0); }
+    .td-col:first-child .tip { left: 0; transform: translate(0, 4px); } .td-col:first-child:is(:hover, :focus-visible) .tip { transform: none; }
+    .td-col:last-child .tip { left: auto; right: 0; transform: translate(0, 4px); } .td-col:last-child:is(:hover, :focus-visible) .tip { transform: none; }
+    .td-days { display: flex; gap: 6px; margin: 6px 64px 0 0; font-size: 11px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+    .td-days span { flex: 1; text-align: center; white-space: nowrap; }
+    .td-days span.today { color: var(--foreground); font-weight: 700; }
+    .td-cardnote { font-size: 12px; color: var(--muted-foreground); }
     .td-empty { padding: 28px 0; text-align: center; font-size: 13px; color: var(--muted-foreground); }
     .td-ringrow { display: flex; align-items: center; gap: 16px; margin: 6px 0 4px; }
     .td-ring { flex: none; }
-    .td-ring .track { fill: none; stroke: color-mix(in oklch, var(--brand) 12%, transparent); stroke-width: 14; }
-    .td-ring .arc { fill: none; stroke-width: 14; }
+    .td-ring .track { fill: none; stroke: color-mix(in oklch, var(--foreground) 8%, transparent); stroke-width: 9; }
+    .td-ring .arc { fill: none; stroke-width: 9; }
     .td-ring .arc.red { stroke: #e5484d; } .td-ring .arc.amber { stroke: #f0a020; } .td-ring .arc.blue { stroke: var(--brand-violet); }
-    .td-ring text { font: 800 26px var(--font-family-primary); fill: var(--foreground); }
+    .td-ring text { font: 800 26px var(--font-family-primary); fill: var(--foreground); letter-spacing: -0.02em; }
+    .td-ring text.cap { font: 500 10.5px var(--font-family-primary); fill: var(--muted-foreground); letter-spacing: 0; }
     .td-legend { display: grid; gap: 4px; font-size: 13px; }
     .td-legend span { display: flex; align-items: center; gap: 8px; }
     .td-legend b { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
@@ -63,11 +75,6 @@
     #content a.td-go:hover { background: var(--brand-fill-strong); }
     .td-clear { margin: 12px 0 2px; font-size: 12.5px; color: #0b6b3e; }
     .td-done { padding: 26px 0; text-align: center; font-size: 14px; color: #0b6b3e; }
-    .td-bars { display: flex; align-items: flex-end; gap: 8px; height: 120px; margin-top: 10px; }
-    .td-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; }
-    .td-bar span { display: block; width: 100%; max-width: 34px; border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, var(--brand-violet), color-mix(in oklch, var(--brand-violet) 45%, transparent)); }
-    .td-bar.today span { background: linear-gradient(180deg, var(--brand-pink), color-mix(in oklch, var(--brand-pink) 45%, transparent)); }
-    .td-bar small { font-size: 11px; color: var(--muted-foreground); }
     #content .td-live.bo-glass { padding: 16px 20px; color: #fff; background: rgb(27 21 48 / 0.8) !important; border-color: rgb(255 255 255 / 0.18) !important; }
     .td-live h2 { color: #fff !important; display: flex; align-items: center; gap: 8px; }
     .td-live h2::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 4px rgb(74 222 128 / 0.2); }
@@ -128,20 +135,13 @@
                 {% endif %}
               </p>
             </div>
-            <div class="td-key" aria-hidden="true"><span><i></i>{% translate 'Money' %}</span><span><i class="dash"></i>{% translate 'Orders' %}</span></div>
+
           </div>
           {% if sales.empty %}
             <p class="td-empty">{% translate 'No sales in the last 14 days yet.' %}</p>
           {% else %}
-            <svg class="td-chart" viewBox="0 0 {{ sales.width }} {{ sales.height }}" role="img" aria-label="{% translate 'Money paid on the site each day for the last 14 days' %}">
-              <defs><linearGradient id="td-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity="0.32"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient></defs>
-              <line class="grid" x1="0" x2="{{ sales.width }}" y1="45" y2="45"/><line class="grid" x1="0" x2="{{ sales.width }}" y1="90" y2="90"/><line class="grid" x1="0" x2="{{ sales.width }}" y1="135" y2="135"/>
-              <path class="area" d="{{ sales.area }}"/>
-              <polyline class="orders" points="{{ sales.orders_line }}"/>
-              <polyline class="money" points="{{ sales.line }}"/>
-              <circle class="now" cx="{{ sales.last.x }}" cy="{{ sales.last.y }}" r="6"/>
-            </svg>
-            <div class="td-axis" aria-hidden="true">{% for day in sales.labels %}<span>{{ day|date:"j M" }}</span>{% endfor %}</div>
+            {% translate 'Money paid on the site each day for the last 14 days' as label %}
+            {% include "admin/_td_columns.html" with columns=sales.columns ticks=sales.ticks label=label days="number" %}
           {% endif %}
         </section>
         {% endwith %}
@@ -176,7 +176,7 @@
           <svg class="td-ring" width="112" height="112" viewBox="0 0 120 120" role="img" aria-label="{% blocktranslate count n=today.total %}{{ n }} thing waiting{% plural %}{{ n }} things waiting{% endblocktranslate %}">
             <circle class="track" cx="60" cy="60" r="46"/>
             {% for arc in today.tones %}{% if arc.count %}<circle class="arc {{ arc.tone }}" cx="60" cy="60" r="46" stroke-dasharray="{{ arc.dash }}" stroke-dashoffset="{{ arc.offset }}" transform="rotate(-90 60 60)"/>{% endif %}{% endfor %}
-            <text x="60" y="69" text-anchor="middle">{{ today.total }}</text>
+            <text x="60" y="62" text-anchor="middle">{{ today.total }}</text><text class="cap" x="60" y="78" text-anchor="middle">{% translate 'waiting' %}</text>
           </svg>
           <div class="td-legend">
             {% for arc in today.tones %}
@@ -190,14 +190,12 @@
         <section class="td-card bo-glass" aria-labelledby="td-paid">
           <h2 id="td-paid">{% translate 'Paid out to sellers this week' %}</h2>
           <div class="td-big">{{ charts.payouts.total }}</div>
-          <div class="td-bars" role="img" aria-label="{% translate 'Money transferred to sellers each day for the last 7 days' %}">
-            {% for bar in charts.payouts.bars %}
-              <div class="td-bar{% if bar.today %} today{% endif %}" title="{{ bar.day|date:'D j M' }}: {{ bar.amount }}">
-                <span style="height: {{ bar.height }}%"></span>
-                <small>{{ bar.day|date:"D"|slice:":2" }}</small>
-              </div>
-            {% endfor %}
-          </div>
+          {% translate 'Money transferred to sellers each day for the last 7 days' as label %}
+          {% if charts.payouts.empty %}
+            <p class="td-empty">{% translate 'Nothing paid out this week.' %}</p>
+          {% else %}
+            <div class="td-short">{% include "admin/_td_columns.html" with columns=charts.payouts.columns ticks=charts.payouts.ticks label=label days="weekday" %}</div>
+          {% endif %}
         </section>
       {% endif %}
 
