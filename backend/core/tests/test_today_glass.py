@@ -15,7 +15,7 @@ from marketplace.models import Order
 
 
 @pytest.mark.django_db
-def test_sales_line_adds_up_each_day_and_ends_on_today(shop):  # noqa: F811
+def test_sales_columns_add_up_each_day_against_a_round_top(shop):  # noqa: F811
     seller, product = shop
     now = timezone.now()
     paid_order(seller, product, reference="fo-a", amount_pesewas=20000, paid_at=now)
@@ -31,15 +31,27 @@ def test_sales_line_adds_up_each_day_and_ends_on_today(shop):  # noqa: F811
 
     assert sales["total"] == "GH₵350" and sales["orders"] == 3
     assert sales["today"] == "GH₵300"
-    points = [tuple(map(float, p.split(","))) for p in sales["line"].split()]
-    assert len(points) == 14
-    # Today is the highest day, so the line ends at the top of the chart.
-    assert points[-1] == (600.0, float(today_charts.PAD_TOP))
-    assert points[0][1] == float(today_charts.HEIGHT - today_charts.PAD_BOTTOM)
+    columns = sales["columns"]
+    assert len(columns) == 14 and columns[-1]["today"]
+    # GH₵300 on the busiest day is measured against a top of GH₵300.
+    assert [tick["label"] for tick in sales["ticks"]] == ["GH₵300", "GH₵150"]
+    assert columns[-1]["height"] == 100 and columns[-1]["orders"] == 2
+    assert columns[-4]["amount"] == "GH₵50.00" and columns[-4]["height"] == 16.7
+    assert columns[0]["height"] == 0
+
+
+def test_round_tops_are_easy_amounts():
+    assert [today_charts.nice_top(p) for p in (0, 3000, 27160, 271600, 410000)] == [
+        100,
+        3000,
+        30000,
+        300000,
+        500000,
+    ]
 
 
 @pytest.mark.django_db
-def test_payout_bars_count_only_money_sent_this_week(shop):  # noqa: F811
+def test_payout_columns_count_only_money_sent_this_week(shop):  # noqa: F811
     seller, product = shop
     now = timezone.now()
     paid_order(seller, product, reference="fo-sent", payout=Order.Payout.RELEASED, released_at=now)
@@ -53,9 +65,10 @@ def test_payout_bars_count_only_money_sent_this_week(shop):  # noqa: F811
 
     found = today_charts.payouts(now)
 
-    assert len(found["bars"]) == 7
-    assert found["bars"][-1]["today"] and found["bars"][-1]["height"] == 100
-    assert [bar["height"] for bar in found["bars"][:-1]] == [0] * 6
+    columns = found["columns"]
+    assert len(columns) == 7
+    assert columns[-1]["today"] and columns[-1]["height"] > 0
+    assert [column["height"] for column in columns[:-1]] == [0] * 6
     assert not found["empty"]
 
 

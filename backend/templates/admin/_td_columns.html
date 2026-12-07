@@ -1,0 +1,23 @@
+{% load i18n %}{% comment %}
+  One column per day, for the Today page's graphs (core/today_charts.py).
+  With: columns, ticks, label ("Money paid on the site each day ..."), days
+  ("number": 24, 25, ... or "weekday": Mo, Tu, ...). Each column is focusable
+  and names its own day and amount; the label above it shows on hover or focus.
+{% endcomment %}
+<div class="td-plot" role="group" aria-label="{{ label }}">
+  {% for tick in ticks %}<span class="td-tick" style="bottom: {{ tick.at }}%" aria-hidden="true"><em>{{ tick.label }}</em></span>{% endfor %}
+  <div class="td-cols">
+    {% for col in columns %}
+      {% with when=col.day|date:"D j M" %}
+      <div class="td-col{% if col.today %} today{% endif %}{% if not col.height %} zero{% endif %}" tabindex="0"
+           aria-label="{% if col.today %}{% translate 'Today' %}{% else %}{{ when }}{% endif %}: {{ col.amount }}{% if col.orders is not None %}, {% blocktranslate count n=col.orders %}{{ n }} order{% plural %}{{ n }} orders{% endblocktranslate %}{% endif %}">
+        <span class="bar" style="height: {{ col.height }}%"></span>
+        <span class="tip" aria-hidden="true"><b>{{ col.amount }}</b>{% if col.today %}{% translate 'Today' %}{% else %}{{ when }}{% endif %}{% if col.orders %} · {% blocktranslate count n=col.orders %}{{ n }} order{% plural %}{{ n }} orders{% endblocktranslate %}{% endif %}</span>
+      </div>
+      {% endwith %}
+    {% endfor %}
+  </div>
+</div>
+<div class="td-days" aria-hidden="true">
+  {% for col in columns %}<span{% if col.today %} class="today"{% endif %}>{% if days == "weekday" %}{{ col.day|date:"D"|slice:":2" }}{% elif forloop.first or col.day.day == 1 %}{{ col.day|date:"j M" }}{% else %}{{ col.day|date:"j" }}{% endif %}</span>{% endfor %}
+</div>

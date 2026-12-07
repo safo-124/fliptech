@@ -883,3 +883,19 @@ body:not(.popup) {
 #content #changelist.bo-has-selection .actions .bo-more-menu .bo-action.is-armed { background: #f59e0b; color: #1b1530; }
 /* The bar lets the More menu open above it. */
 #content #changelist.bo-lists.bo-has-selection .actions { overflow: visible; }
+
+/* The light/dark switch: Django's icons draw a square in the text colour
+   behind the shape (meant to match its dark header) and are sized 24px, so
+   in a 16px box they showed clipped on a coloured square. */
+#user-tools .theme-toggle svg {
+  width: 24px;
+  height: 24px;
+  color: transparent;
+  fill: var(--glass-ink-soft);
+  transform: scale(0.75);
+}
+#user-tools .theme-toggle:hover svg { fill: var(--glass-ink); }
+#user-tools .theme-toggle {
+  background: var(--glass-surface-strong);
+  border-color: var(--glass-edge);
+}

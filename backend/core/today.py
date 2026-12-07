@@ -252,6 +252,8 @@ def _donut(tones):
     """Three arcs, most urgent first, for the to-do ring (radius 46)."""
     circumference, offset, arcs = 289.0, 0.0, []
     total = sum(tones.values())
+    # A thin gap between arcs, so the three read as separate parts.
+    gap = 3.0 if sum(1 for count in tones.values() if count) > 1 else 0.0
     for tone, label in ((RED, "Urgent"), (AMBER, "Soon"), (BLUE, "When you can")):
         length = round(circumference * tones[tone] / total, 1) if total else 0
         arcs.append(
@@ -259,7 +261,7 @@ def _donut(tones):
                 "tone": tone,
                 "label": label,
                 "count": tones[tone],
-                "dash": f"{length} {circumference}",
+                "dash": f"{max(round(length - gap, 1), 0)} {circumference}",
                 "offset": round(-offset, 1),
             }
         )

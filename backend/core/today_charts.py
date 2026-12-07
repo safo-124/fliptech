@@ -1,11 +1,14 @@
-"""The graphs on the Today page, drawn as plain SVG coordinates.
+"""The graphs on the Today page, as plain columns worked out here.
 
-Worked out here rather than by a chart library in the browser: the back
-office is used on prepaid data, and these are three small pictures.
+Worked out on the server rather than by a chart library in the browser: the
+back office is used on prepaid data, and these are two small pictures.
 
-    sales   - money paid on the site per day for the last 14 days, as a line,
-              with the number of orders per day as a second, dashed line
-    payouts - money transferred to sellers per day for the last 7 days, as bars
+    sales   - money paid on the site per day for the last 14 days
+    payouts - money transferred to sellers per day for the last 7 days
+
+Both are columns, one per day, measured against a round top value ("GH₵500",
+"GH₵2,000") so the guide lines read as plain amounts. Each column carries its
+own date, amount and (for sales) number of orders for the hover label.
 
 Only staff who can see orders get them (the caller checks).
 """
@@ -16,9 +19,6 @@ from decimal import Decimal
 from django.db.models import Count, Sum
 from django.db.models.functions import TruncDate
 from django.utils import timezone
-
-WIDTH, HEIGHT = 600, 180
-PAD_TOP, PAD_BOTTOM = 12, 8
 
 
 def _cedis(pesewas):
@@ -31,27 +31,33 @@ def _days(count, now):
     return [today - timedelta(days=offset) for offset in range(count - 1, -1, -1)]
 
 
-def _points(values):
-    """SVG points for a line across the chart, the highest value near the top."""
-    top = max(values) or 1
-    step = WIDTH / max(len(values) - 1, 1)
-    usable = HEIGHT - PAD_TOP - PAD_BOTTOM
-    return [
-        (round(index * step, 1), round(HEIGHT - PAD_BOTTOM - usable * value / top, 1))
-        for index, value in enumerate(values)
+def nice_top(pesewas):
+    """The smallest round amount (1, 2, 2.5, 3, 4, 5, 6 or 8 times a power of ten, in
+    whole cedis) at or above the biggest day."""
+    cedis = Decimal(pesewas or 0) / 100
+    if cedis <= 0:
+        return 100
+    step = Decimal(1)
+    while True:
+        for factor in (1, 2, Decimal("2.5"), 3, 4, 5, 6, 8):
+            if cedis <= step * factor:
+                return int(step * factor * 100)
+        step *= 10
+
+
+def _columns(dates, values, today):
+    top = nice_top(max(values))
+    columns = [
+        {
+            "day": day,
+            "amount": _cedis(value),
+            "height": round(100 * value / top, 1) if value else 0,
+            "today": day == today,
+        }
+        for day, value in zip(dates, values, strict=True)
     ]
-
-
-def _line(points):
-    return " ".join(f"{x},{y}" for x, y in points)
-
-
-def _area(points):
-    return (
-        f"M{points[0][0]},{HEIGHT} "
-        + " ".join(f"L{x},{y}" for x, y in points)
-        + (f" L{points[-1][0]},{HEIGHT} Z")
-    )
+    ticks = [{"label": _cedis(top * share // 2), "at": share * 50} for share in (2, 1)]
+    return columns, ticks
 
 
 def sales(now=None, days=14):
@@ -72,20 +78,17 @@ def sales(now=None, days=14):
     half = days // 2
     before, after = sum(money[:half]), sum(money[half:])
     change = round((after - before) * 100 / before) if before else None
-    money_points = _points(money)
+    columns, ticks = _columns(dates, money, dates[-1])
+    for column, count in zip(columns, orders, strict=True):
+        column["orders"] = count
     return {
         "total": _cedis(sum(money)),
         "orders": sum(orders),
         "today": _cedis(money[-1]),
         "change": change,
-        "line": _line(money_points),
-        "area": _area(money_points),
-        "orders_line": _line(_points(orders)),
-        "last": {"x": money_points[-1][0], "y": money_points[-1][1]},
-        "labels": [dates[0], dates[half], dates[-1]],
+        "columns": columns,
+        "ticks": ticks,
         "empty": not any(money),
-        "width": WIDTH,
-        "height": HEIGHT,
     }
 
 
@@ -100,14 +103,10 @@ def payouts(now=None, days=7):
         day = timezone.localtime(order.released_at).date()
         if day in sent:
             sent[day] += order.online_share_pesewas
-    top = max(sent.values()) or 1
-    bars = [
-        {
-            "day": day,
-            "amount": _cedis(sent[day]),
-            "height": max(round(100 * sent[day] / top), 3 if sent[day] else 0),
-            "today": day == dates[-1],
-        }
-        for day in dates
-    ]
-    return {"bars": bars, "total": _cedis(sum(sent.values())), "empty": not any(sent.values())}
+    columns, ticks = _columns(dates, list(sent.values()), dates[-1])
+    return {
+        "columns": columns,
+        "ticks": ticks,
+        "total": _cedis(sum(sent.values())),
+        "empty": not any(sent.values()),
+    }
