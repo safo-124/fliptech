@@ -28,5 +28,7 @@ export const withSpring = now;
 export const withTiming = now;
 export const withRepeat = now;
 export const withDelay = (_: number, value: unknown) => value;
+export const withSequence = (...values: unknown[]) => values[values.length - 1];
+export const useReducedMotion = () => false;
 export const runOnJS = <T>(fn: T) => fn;
-export const Easing = { linear: now, ease: now, inOut: () => now, out: () => now, in: () => now };
+export const Easing = { linear: now, ease: now, inOut: () => now, out: () => now, in: () => now, bezier: () => now };

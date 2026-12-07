@@ -13,7 +13,7 @@ import { Stack, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AppServices } from "@/components/AppServices";
@@ -21,6 +21,7 @@ import { TabBarVisibilityProvider } from "@/components/FloatingTabBar";
 import { Text } from "@/components/Text";
 import { AuthProvider } from "@/lib/auth";
 import { BasketToast } from "@/components/market/BasketToast";
+import { OpeningMark } from "@/components/OpeningMark";
 import { BasketProvider } from "@/lib/basket";
 import { reportCrash } from "@/lib/crash";
 import { DataSaverProvider } from "@/lib/datasaver";
@@ -76,9 +77,19 @@ export default function RootLayout() {
     Inter_800ExtraBold,
   });
   const ready = fontsLoaded || Boolean(fontError);
+  // The logo's opening animation, on a phone only: it hides the system
+  // splash itself once its own copy of the logo is on screen.
+  const [opening, setOpening] = useState(Platform.OS !== "web");
 
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
+    if (!ready) return;
+    if (Platform.OS === "web") {
+      void SplashScreen.hideAsync();
+      return;
+    }
+    // In case the animation never gets on screen: never stuck on the splash.
+    const timer = setTimeout(() => void SplashScreen.hideAsync(), 1500);
+    return () => clearTimeout(timer);
   }, [ready]);
 
   if (!ready) return null;
@@ -94,7 +105,7 @@ export default function RootLayout() {
           <SavedProvider>
           <BasketProvider>
           <TabBarVisibilityProvider>
-            <StatusBar style="dark" />
+            <StatusBar style={opening ? "light" : "dark"} />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="map" options={{ animation: "slide_from_bottom" }} />
@@ -135,6 +146,7 @@ export default function RootLayout() {
             </Stack>
             <AppServices />
             <BasketToast />
+            {opening && <OpeningMark onShown={() => void SplashScreen.hideAsync()} onDone={() => setOpening(false)} />}
           </TabBarVisibilityProvider>
           </BasketProvider>
           </SavedProvider>
