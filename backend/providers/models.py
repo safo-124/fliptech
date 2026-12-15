@@ -145,6 +145,42 @@ class PremisesTenure(models.TextChoices):
     SHARED = "shared", "Shared or family premises"
 
 
+class Business(TimeStampedModel):
+    """The business a listing belongs to. One workshop or several.
+
+    Until this existed a listing hung off one TrainerAccount, through a
+    ProviderMembership constrained to exactly one person per workshop and one
+    workshop per person. That made a phone number the only key to a listing:
+    lose the SIM, change network, fall out with a partner, and the courses,
+    the shop and the enquiries were all unreachable. Not even staff could move
+    it — ProviderMembershipInline is read-only on purpose.
+
+    So the things that belong to a business rather than to a yard move here,
+    and people are attached to the business rather than to one workshop.
+
+    Every listing that existed when this was added became a business of one,
+    named the same. A workshop with no trainer on it — one a field officer
+    drafted in the back office — became a business with nobody on it, which is
+    what it already was.
+    """
+
+    name = models.CharField(max_length=200)
+
+    # Switched off rather than deleted, so a listing that must come down takes
+    # its shop and its courses with it in one action and can come back the
+    # same way.
+    is_active = models.BooleanField(default=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name_plural = "businesses"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Provider(TimeStampedModel):
     """A workshop or training centre."""
 
@@ -156,6 +192,16 @@ class Provider(TimeStampedModel):
         PENDING_APPROVAL = "pending_approval", "Pending approval"
         PUBLISHED = "published", "Published"
         SUSPENDED = "suspended", "Suspended"
+
+    # Null only between this column being added and the backfill in the same
+    # migration finishing. Nothing creates a Provider without one.
+    business = models.ForeignKey(
+        Business,
+        on_delete=models.PROTECT,
+        related_name="providers",
+        null=True,
+        blank=True,
+    )
 
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=200)
@@ -301,6 +347,18 @@ class Provider(TimeStampedModel):
             raise ValidationError({"location": problem})
 
     def save(self, *args, **kwargs):
+        # Every listing belongs to a business, whichever path made it: the
+        # trainer's wizard, a field officer in the back office, a management
+        # command. One is created on first save when none was given, named
+        # after the listing -- exactly what the backfill did for the listings
+        # that already existed. The alternative is a listing that works until
+        # the day people move onto the business, and is then unreachable.
+        if self.business_id is None:
+            self.business = Business.objects.create(name=self.name)
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                kwargs["update_fields"] = {*update_fields, "business"}
+
         # Same contract as ProviderPhoto: `_committed` is False only for a
         # freshly assigned upload, so an ordinary edit does not re-encode the
         # logo on every save.
@@ -508,10 +566,28 @@ class IdNumberClash(TimeStampedModel):
 
 
 class ProviderMembership(TimeStampedModel):
-    """Structural ownership used to scope every trainer-facing provider query."""
+    """Who may act for a workshop, and in what capacity.
+
+    One owner, and any number of managers beside them.
+
+    It used to be one person per workshop and one workshop per person, both
+    unconditionally. That made a phone number the only key to a listing: lose
+    the SIM, change network or fall out with a partner, and nobody could reach
+    the courses, the shop or the enquiries -- not the owner, not a colleague,
+    not staff, since the back-office inline is read-only. The fix is a second
+    person, so the two constraints are now scoped to owners instead of
+    dropped: exactly one owner per workshop, and nobody owns two.
+
+    That keeps every query that reads an owner working unchanged, which is
+    all of them, while letting a manager exist at all.
+    """
 
     class Role(models.TextChoices):
         OWNER = "owner", "Owner"
+        # Everything an owner does day to day. Not the payout number, not
+        # inviting or removing people, not taking the listing down: the line
+        # is money and people. See the roles table in the design.
+        MANAGER = "manager", "Manager"
 
     trainer = models.ForeignKey(
         TrainerAccount,
@@ -527,13 +603,23 @@ class ProviderMembership(TimeStampedModel):
 
     class Meta:
         constraints = [
+            # Scoped to owners, not to everybody. A manager may be a second
+            # person on a workshop, and may be a manager somewhere else as
+            # well as owning their own.
             models.UniqueConstraint(
                 fields=["trainer"],
-                name="one_provider_membership_per_trainer",
+                condition=models.Q(role="owner"),
+                name="one_owned_provider_per_trainer",
             ),
             models.UniqueConstraint(
                 fields=["provider"],
-                name="one_trainer_membership_per_provider",
+                condition=models.Q(role="owner"),
+                name="one_owner_per_provider",
+            ),
+            # A person holds one role at a workshop, not two.
+            models.UniqueConstraint(
+                fields=["trainer", "provider"],
+                name="one_membership_per_trainer_and_provider",
             ),
         ]
 
