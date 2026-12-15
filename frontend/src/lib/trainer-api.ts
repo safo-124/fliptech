@@ -15,8 +15,11 @@ import type {
   TrainerPhoto,
   TrainerProfile,
   TrainerSession,
+  TrainerTeam,
   TrainerVideo,
   TrainerVideoList,
+  TeamInvite,
+  WaitingInvitation,
 } from "./types";
 
 // Re-exported: callers have always imported these from here. See trainer-fetch.ts.
@@ -323,4 +326,50 @@ export async function getTrainerReferenceData() {
     completeCollection<Trade>("/api/trades/"),
   ]);
   return {areas, trades, allTrades};
+}
+
+/**
+ * Who is on this workshop, and who has been invited.
+ *
+ * Owner-only on the server: the line between an owner and a manager is money
+ * and people. A manager calling this gets their own workshop if they have one,
+ * and a 404 if they do not, which is why the People card is only rendered for
+ * an owner.
+ */
+export function getTrainerTeam() {
+  return trainerFetch<TrainerTeam>("/api/trainer/team/");
+}
+
+/**
+ * Offer a place on the workshop to a phone number.
+ *
+ * No code is sent and none is passed on. The number is the identity everywhere
+ * in this product and the ordinary sign-in already proves it, so the invitation
+ * simply waits for that number to sign in. It lapses on its own.
+ */
+export function inviteColleague(phone: string) {
+  return trainerFetch<TeamInvite>("/api/trainer/team/invites/", {
+    method: "POST",
+    body: JSON.stringify({phone}),
+  });
+}
+
+export function withdrawInvite(inviteId: number) {
+  return trainerFetch<void>(`/api/trainer/team/invites/${inviteId}/`, {method: "DELETE"});
+}
+
+export function removeTeamMember(membershipId: number) {
+  return trainerFetch<void>(`/api/trainer/team/members/${membershipId}/`, {method: "DELETE"});
+}
+
+/** Invitations waiting for this account's own number. Works with no listing. */
+export function getWaitingInvitations() {
+  return trainerFetch<{results: WaitingInvitation[]}>("/api/trainer/invitations/");
+}
+
+export function acceptInvitation(inviteId: number) {
+  return trainerFetch<{workshop: string; workshop_slug: string; role: string}>(
+    `/api/trainer/invitations/${inviteId}/accept/`,
+    {method: "POST"},
+  );
 }

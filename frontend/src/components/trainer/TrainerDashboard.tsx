@@ -30,6 +30,8 @@ import {InboxList} from "@/components/account/Inbox";
 import {TrainerEnquiries} from "@/components/trainer/TrainerEnquiries";
 import type {TrainerTab} from "@/components/trainer/TrainerNav";
 import {TRAINER_TAB_KEYS, useTrainerTabs} from "@/components/trainer/TrainerNav";
+import {TrainerInvitations} from "@/components/trainer/TrainerInvitations";
+import {TrainerTeam} from "@/components/trainer/TrainerTeam";
 import {TrainerCourseSales} from "@/components/trainer/TrainerCourseSales";
 import {TrainerReviews} from "@/components/trainer/TrainerReviews";
 import {TrainerCourses} from "@/components/trainer/TrainerCourses";
@@ -513,6 +515,7 @@ export function TrainerDashboard() {
     return (
       <>
       <TrainerAccountNotice session={session} />
+      <TrainerInvitations onAccepted={() => window.location.reload()} />
       <EmptyState title={t("createTitle")} description={t("createBody")} action={t("startProfile")} />
       </>
     );
@@ -541,6 +544,11 @@ export function TrainerDashboard() {
       {/* While both checks are waiting, the status card below says so in
           one place; the separate banner would be a second "waiting". */}
       {bothPending ? null : <TrainerAccountNotice session={session} />}
+
+      {/* Above the tabs, because somebody who already runs a workshop can be
+          invited to help at another -- the model allows owning one and
+          managing others at the same time. */}
+      <TrainerInvitations onAccepted={() => window.location.reload()} />
 
       <div className="gap-7 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
         <DashboardSidebar
@@ -750,6 +758,8 @@ export function TrainerDashboard() {
             </CardContent>
           </Card>
         </section>
+
+        <TrainerTeam />
 
       </div>
       ) : null}

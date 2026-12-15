@@ -1192,3 +1192,44 @@ export type NearbyHelp = {
   nearby: ProviderCard[];
   trades_here: SearchTrade[];
 };
+
+/** Somebody on a workshop. The owner is one of these, flagged. */
+export type TeamMember = {
+  id: number;
+  name: string;
+  phone: string;
+  role: "owner" | "manager";
+  role_label: string;
+  is_owner: boolean;
+  joined_on: string;
+};
+
+/** An invitation this workshop has sent that nobody has taken yet. */
+export type TeamInvite = {
+  id: number;
+  phone: string;
+  role: string;
+  invited_by: string;
+  sent_on: string;
+  expires_on: string;
+};
+
+export type TrainerTeam = {
+  workshop: string;
+  members: TeamMember[];
+  invites: TeamInvite[];
+};
+
+/**
+ * An invitation waiting for the signed-in account's own number.
+ *
+ * Read by anybody with an account, listing or not: somebody invited to help at
+ * a workshop usually has none of their own.
+ */
+export type WaitingInvitation = {
+  id: number;
+  workshop: string;
+  invited_by: string;
+  role_label: string;
+  expires_on: string;
+};
