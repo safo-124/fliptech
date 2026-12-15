@@ -145,6 +145,42 @@ class PremisesTenure(models.TextChoices):
     SHARED = "shared", "Shared or family premises"
 
 
+class Business(TimeStampedModel):
+    """The business a listing belongs to. One workshop or several.
+
+    Until this existed a listing hung off one TrainerAccount, through a
+    ProviderMembership constrained to exactly one person per workshop and one
+    workshop per person. That made a phone number the only key to a listing:
+    lose the SIM, change network, fall out with a partner, and the courses,
+    the shop and the enquiries were all unreachable. Not even staff could move
+    it — ProviderMembershipInline is read-only on purpose.
+
+    So the things that belong to a business rather than to a yard move here,
+    and people are attached to the business rather than to one workshop.
+
+    Every listing that existed when this was added became a business of one,
+    named the same. A workshop with no trainer on it — one a field officer
+    drafted in the back office — became a business with nobody on it, which is
+    what it already was.
+    """
+
+    name = models.CharField(max_length=200)
+
+    # Switched off rather than deleted, so a listing that must come down takes
+    # its shop and its courses with it in one action and can come back the
+    # same way.
+    is_active = models.BooleanField(default=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name_plural = "businesses"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Provider(TimeStampedModel):
     """A workshop or training centre."""
 
@@ -156,6 +192,16 @@ class Provider(TimeStampedModel):
         PENDING_APPROVAL = "pending_approval", "Pending approval"
         PUBLISHED = "published", "Published"
         SUSPENDED = "suspended", "Suspended"
+
+    # Null only between this column being added and the backfill in the same
+    # migration finishing. Nothing creates a Provider without one.
+    business = models.ForeignKey(
+        Business,
+        on_delete=models.PROTECT,
+        related_name="providers",
+        null=True,
+        blank=True,
+    )
 
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=200)
@@ -301,6 +347,18 @@ class Provider(TimeStampedModel):
             raise ValidationError({"location": problem})
 
     def save(self, *args, **kwargs):
+        # Every listing belongs to a business, whichever path made it: the
+        # trainer's wizard, a field officer in the back office, a management
+        # command. One is created on first save when none was given, named
+        # after the listing -- exactly what the backfill did for the listings
+        # that already existed. The alternative is a listing that works until
+        # the day people move onto the business, and is then unreachable.
+        if self.business_id is None:
+            self.business = Business.objects.create(name=self.name)
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                kwargs["update_fields"] = {*update_fields, "business"}
+
         # Same contract as ProviderPhoto: `_committed` is False only for a
         # freshly assigned upload, so an ordinary edit does not re-encode the
         # logo on every save.
