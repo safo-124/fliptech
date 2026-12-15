@@ -566,10 +566,28 @@ class IdNumberClash(TimeStampedModel):
 
 
 class ProviderMembership(TimeStampedModel):
-    """Structural ownership used to scope every trainer-facing provider query."""
+    """Who may act for a workshop, and in what capacity.
+
+    One owner, and any number of managers beside them.
+
+    It used to be one person per workshop and one workshop per person, both
+    unconditionally. That made a phone number the only key to a listing: lose
+    the SIM, change network or fall out with a partner, and nobody could reach
+    the courses, the shop or the enquiries -- not the owner, not a colleague,
+    not staff, since the back-office inline is read-only. The fix is a second
+    person, so the two constraints are now scoped to owners instead of
+    dropped: exactly one owner per workshop, and nobody owns two.
+
+    That keeps every query that reads an owner working unchanged, which is
+    all of them, while letting a manager exist at all.
+    """
 
     class Role(models.TextChoices):
         OWNER = "owner", "Owner"
+        # Everything an owner does day to day. Not the payout number, not
+        # inviting or removing people, not taking the listing down: the line
+        # is money and people. See the roles table in the design.
+        MANAGER = "manager", "Manager"
 
     trainer = models.ForeignKey(
         TrainerAccount,
@@ -585,13 +603,23 @@ class ProviderMembership(TimeStampedModel):
 
     class Meta:
         constraints = [
+            # Scoped to owners, not to everybody. A manager may be a second
+            # person on a workshop, and may be a manager somewhere else as
+            # well as owning their own.
             models.UniqueConstraint(
                 fields=["trainer"],
-                name="one_provider_membership_per_trainer",
+                condition=models.Q(role="owner"),
+                name="one_owned_provider_per_trainer",
             ),
             models.UniqueConstraint(
                 fields=["provider"],
-                name="one_trainer_membership_per_provider",
+                condition=models.Q(role="owner"),
+                name="one_owner_per_provider",
+            ),
+            # A person holds one role at a workshop, not two.
+            models.UniqueConstraint(
+                fields=["trainer", "provider"],
+                name="one_membership_per_trainer_and_provider",
             ),
         ]
 
