@@ -80,9 +80,7 @@ def test_the_listing_survives_the_owner_losing_their_number(area):
     kwame.is_active = False
     kwame.save(update_fields=["is_active"])
 
-    reachable = ProviderMembership.objects.filter(
-        provider=provider, trainer__is_active=True
-    )
+    reachable = ProviderMembership.objects.filter(provider=provider, trainer__is_active=True)
     assert [m.trainer for m in reachable] == [mabel]
 
 
@@ -164,9 +162,7 @@ def test_a_workshop_may_have_several_managers(area):
     manager(provider, person("+233201110014"))
     manager(provider, person("+233201110015"))
 
-    assert provider.trainer_memberships.filter(
-        role=ProviderMembership.Role.MANAGER
-    ).count() == 2
+    assert provider.trainer_memberships.filter(role=ProviderMembership.Role.MANAGER).count() == 2
 
 
 @pytest.mark.django_db
