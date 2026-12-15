@@ -136,6 +136,14 @@ from providers.trainer_email_views import (
     TrainerEmailCodeRequestView,
     TrainerEmailCodeVerifyView,
 )
+from providers.trainer_team_views import (
+    TrainerInvitationAcceptView,
+    TrainerInvitationsView,
+    TrainerTeamInvitesView,
+    TrainerTeamInviteView,
+    TrainerTeamMemberView,
+    TrainerTeamView,
+)
 from providers.trainer_uploads import (
     TrainerIdentityDocumentView,
     TrainerLogoView,
@@ -301,6 +309,35 @@ urlpatterns = [
         "trainer/profile/confirm/",
         TrainerConfirmListingView.as_view(),
         name="trainer-confirm-listing",
+    ),
+    # Who is on a workshop. The first four are owner-only: the line between an
+    # owner and a manager is money and people. The last two are for anybody
+    # with an account, listing or not, since an invited colleague has none.
+    path("trainer/team/", TrainerTeamView.as_view(), name="trainer-team"),
+    path(
+        "trainer/team/invites/",
+        TrainerTeamInvitesView.as_view(),
+        name="trainer-team-invites",
+    ),
+    path(
+        "trainer/team/invites/<int:invite_id>/",
+        TrainerTeamInviteView.as_view(),
+        name="trainer-team-invite",
+    ),
+    path(
+        "trainer/team/members/<int:membership_id>/",
+        TrainerTeamMemberView.as_view(),
+        name="trainer-team-member",
+    ),
+    path(
+        "trainer/invitations/",
+        TrainerInvitationsView.as_view(),
+        name="trainer-invitations",
+    ),
+    path(
+        "trainer/invitations/<int:invite_id>/accept/",
+        TrainerInvitationAcceptView.as_view(),
+        name="trainer-invitation-accept",
     ),
     path("trainer/logout/", TrainerLogoutView.as_view(), name="trainer-logout"),
     # Trainee accounts: phone sign-in, own enquiries and saved providers. Staff

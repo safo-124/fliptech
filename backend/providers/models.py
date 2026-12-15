@@ -15,6 +15,7 @@ Two rules from DATA_MODEL.md shape this module and should survive refactoring:
 """
 
 import secrets
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.gis.db import models as gis_models
@@ -624,7 +625,86 @@ class ProviderMembership(TimeStampedModel):
         ]
 
     def __str__(self):
-        return f"{self.trainer} owns {self.provider}"
+        return f"{self.trainer} is {self.get_role_display().lower()} of {self.provider}"
+
+
+# How long an invite stands before it lapses. Long enough that somebody who
+# checks their phone once a week still catches it, short enough that a number
+# typed wrongly today is not a live key to a workshop next year.
+INVITE_VALID_DAYS = 14
+
+
+class ProviderInvite(TimeStampedModel):
+    """An offer of a place on a workshop, addressed to a phone number.
+
+    It carries no code of its own. The number is the identity here as it is
+    everywhere else, so an invite simply waits until that number signs in the
+    ordinary way: the existing sign-in already proves the number, and a second
+    code to prove the same thing would only be one more thing to lose.
+
+    It must still be claimed deliberately. A mistyped number must not quietly
+    hand a stranger somebody's workshop, so the invite is shown and accepted,
+    lapses on its own, and can be withdrawn before it does.
+
+    Only a manager can be invited. The owner is structural -- exactly one, made
+    by their first save -- and an invite cannot create or move one.
+    """
+
+    provider = models.ForeignKey(
+        Provider,
+        on_delete=models.CASCADE,
+        related_name="invites",
+    )
+    phone = PhoneNumberField(db_index=True)
+    role = models.CharField(
+        max_length=20,
+        choices=[
+            (ProviderMembership.Role.MANAGER, ProviderMembership.Role.MANAGER.label),
+        ],
+        default=ProviderMembership.Role.MANAGER,
+    )
+    invited_by = models.ForeignKey(
+        TrainerAccount,
+        on_delete=models.PROTECT,
+        related_name="invites_sent",
+    )
+    expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            # One live offer per number per workshop. Inviting the same person
+            # twice is a double-click, not a second invitation, and two live
+            # rows would leave the second one dangling after the first is
+            # taken. Spent and withdrawn ones are left out so the same number
+            # can be invited again later.
+            models.UniqueConstraint(
+                fields=["provider", "phone"],
+                condition=models.Q(accepted_at__isnull=True, revoked_at__isnull=True),
+                name="one_live_invite_per_phone_and_provider",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.phone} invited to {self.provider}"
+
+    @property
+    def is_live(self):
+        """Still open: not taken, not withdrawn, not lapsed."""
+        return (
+            self.accepted_at is None
+            and self.revoked_at is None
+            and self.expires_at > timezone.now()
+        )
+
+    def save(self, *args, **kwargs):
+        if not self.expires_at:
+            self.expires_at = timezone.now() + timedelta(days=INVITE_VALID_DAYS)
+        super().save(*args, **kwargs)
 
 
 class ProviderPhotoQuerySet(models.QuerySet):
