@@ -1,7 +1,8 @@
 "use client";
 
-import {Building2, Loader2} from "lucide-react";
+import {Building2, Loader2, Plus} from "lucide-react";
 import {useTranslations} from "next-intl";
+import Link from "next/link";
 import {useState} from "react";
 
 import {NativeSelect} from "@/components/ui/native-select";
@@ -21,6 +22,11 @@ import type {TrainerSeat, TrainerWorkspace} from "@/lib/types";
  * panel below fetches its own -- courses, videos, enquiries, the shop, the
  * people -- and a half-switched dashboard showing one workshop's courses under
  * another's name would be worse than a reload.
+ *
+ * It also carries the only signpost to registering a yard of your own. Somebody
+ * who was invited to help lands on a full dashboard, so nothing about this
+ * screen suggests the sign-up wizard still applies to them -- and from the
+ * outside, a dashboard looks like the thing you get once you have a listing.
  */
 export function TrainerWorkspaceCard({
   workspaces,
@@ -39,6 +45,10 @@ export function TrainerWorkspaceCard({
 }) {
   const t = useTranslations("TrainerWorkspace");
   const [busy, setBusy] = useState(false);
+  // Read off the list rather than off `role`, which is only the seat on the
+  // listing currently shown: somebody switched onto a workshop they manage
+  // still owns the one they own.
+  const ownsNothing = !workspaces.some((space) => space.role === "owner");
 
   async function switchTo(id: number) {
     setBusy(true);
@@ -89,6 +99,22 @@ export function TrainerWorkspaceCard({
             ))}
           </NativeSelect>
         </>
+      ) : null}
+
+      {/* Only for somebody who owns nothing. Helping at a workshop and having
+          one of your own are separate things the model has always allowed
+          together, and this is the one place that says so -- /trainer/join
+          works if you type it, which is no use to anybody who does not know
+          it is there. Hidden once they own one, where it would offer a second
+          they cannot have: one account, one workshop owned, by constraint. */}
+      {ownsNothing ? (
+        <Link
+          href="/trainer/join"
+          className="flex items-center gap-2 rounded-xl border border-dashed border-[var(--color-border)] px-3 py-2.5 text-xs font-medium text-[var(--color-muted-foreground)] transition-colors hover:border-[var(--color-brand)] hover:text-[var(--color-brand-strong)]"
+        >
+          <Plus aria-hidden="true" className="size-4 shrink-0" />
+          {t("registerYourOwn")}
+        </Link>
       ) : null}
     </div>
   );

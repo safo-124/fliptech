@@ -3852,6 +3852,7 @@
   "TrainerWorkspace": {
     "label": "Which workshop",
     "asManager": "You help here",
-    "managedOption": "{name} (helping)"
+    "managedOption": "{name} (helping)",
+    "registerYourOwn": "Set up your own workshop"
   }
 }

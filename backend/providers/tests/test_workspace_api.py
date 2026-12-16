@@ -184,6 +184,53 @@ def test_a_manager_prices_the_online_course(workshop_with_a_manager):
 
 
 @pytest.mark.django_db
+def test_a_manager_registers_a_yard_of_their_own(workshop_with_a_manager, catalogue):  # noqa: F811
+    """The route the sidebar's "Set up your own workshop" link leads down.
+
+    Helping at somebody's workshop and having one of your own are separate
+    things, and the membership model has always allowed both at once. What it
+    must not do is write the new listing onto the one they help at: the profile
+    PUT stays account-scoped for exactly this reason, so a manager resolves no
+    listing of their own and the save creates one.
+    """
+    client, headers, helped_at = workshop_with_a_manager
+
+    saved = client.put(
+        reverse("trainer-profile"),
+        profile_payload(
+            catalogue,
+            name="Their Own Yard",
+            contact_phone="+233240000009",
+            # Their own name and ID card. They are a different person from the
+            # owner who invited them, and reusing an ID is what the clash
+            # guard exists to catch.
+            full_name="Akosua Mensah",
+            owner_name="Akosua Mensah",
+            id_document_number="GHA-000333444-5",
+        ),
+        content_type=JSON,
+        **headers,
+    )
+
+    assert saved.status_code == 200, saved.content
+    assert saved.json()["profile"]["name"] == "Their Own Yard"
+    # The workshop they help at is untouched, which is the thing that would
+    # have been quietly destroyed by resolving the managed listing here.
+    helped_at.refresh_from_db()
+    assert helped_at.name != "Their Own Yard"
+
+    # And now they are on two: their own first, as the owner seat outranks the
+    # manager one.
+    me = client.get(reverse("trainer-session-me")).json()
+    assert [(space["name"], space["role"]) for space in me["workspaces"]] == [
+        ("Their Own Yard", "owner"),
+        (helped_at.name, "manager"),
+    ]
+    assert me["role"] == "owner"
+    assert me["profile"]["name"] == "Their Own Yard"
+
+
+@pytest.mark.django_db
 def test_a_manager_cannot_reach_the_team(workshop_with_a_manager):
     """Covered from the team's side too; held here because the resolver is
     what makes it reachable at all now."""
