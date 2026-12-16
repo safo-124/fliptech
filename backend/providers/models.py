@@ -644,10 +644,28 @@ class ProviderInvite(TimeStampedModel):
 
     It must still be claimed deliberately. A mistyped number must not quietly
     hand a stranger somebody's workshop, so the invite is shown and accepted,
-    lapses on its own, and can be withdrawn before it does.
+    lapses on its own, and can be withdrawn before it does. That property is
+    what lets the same row carry ownership as well as help.
 
-    Only a manager can be invited. The owner is structural -- exactly one, made
-    by their first save -- and an invite cannot create or move one.
+    Two kinds, and the second matters more than it looks.
+
+    A MANAGER offer comes from the workshop's own owner. It is the ordinary
+    case, so it stays the default.
+
+    An OWNER offer exists because a listing a field officer drafted has nobody
+    on it at all: it is live on the site and no one can correct a fee, answer
+    through the portal, or take it down. Staff could only fix that with
+    database access, because the back-office inline is read-only on purpose --
+    so that staff cannot hand one person's workshop to another. This keeps that
+    property rather than spending it. Staff do not create the ownership; they
+    offer it to a number, and the person it belongs to claims it by signing in,
+    the same way everybody else does. If the digits were wrong, nothing has
+    happened and the offer lapses.
+
+    Who made the offer is one of two fields rather than one nullable one. An
+    owner inviting a colleague and an officer handing over a whole workshop are
+    different acts with different accountability, and a single column meaning
+    either would have to be read alongside the history to tell them apart.
     """
 
     provider = models.ForeignKey(
@@ -660,13 +678,28 @@ class ProviderInvite(TimeStampedModel):
         max_length=20,
         choices=[
             (ProviderMembership.Role.MANAGER, ProviderMembership.Role.MANAGER.label),
+            (ProviderMembership.Role.OWNER, ProviderMembership.Role.OWNER.label),
         ],
         default=ProviderMembership.Role.MANAGER,
     )
+    # Set when the workshop's own owner invited a colleague.
     invited_by = models.ForeignKey(
         TrainerAccount,
         on_delete=models.PROTECT,
         related_name="invites_sent",
+        null=True,
+        blank=True,
+    )
+    # Set instead when a staff member offered a stranded listing to its owner.
+    # PROTECT, as on Suspension.raised_by: handing over a workshop is a
+    # decision that may have to be produced later, so the name must not vanish
+    # with the account.
+    offered_by_staff = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="listing_offers_made",
+        null=True,
+        blank=True,
     )
     expires_at = models.DateTimeField()
     accepted_at = models.DateTimeField(null=True, blank=True)
@@ -687,6 +720,18 @@ class ProviderInvite(TimeStampedModel):
                 condition=models.Q(accepted_at__isnull=True, revoked_at__isnull=True),
                 name="one_live_invite_per_phone_and_provider",
             ),
+            # Every offer has somebody behind it. An invitation that arrived
+            # from nobody is one a person cannot weigh up, and this is an offer
+            # of a whole workshop -- "who is asking" is the first thing to
+            # answer. Exactly one of the two, never both: an officer acting as
+            # an owner would be the read-only inline all over again.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(invited_by__isnull=False, offered_by_staff__isnull=True)
+                    | models.Q(invited_by__isnull=True, offered_by_staff__isnull=False)
+                ),
+                name="invite_has_exactly_one_sender",
+            ),
         ]
 
     def __str__(self):
@@ -700,6 +745,11 @@ class ProviderInvite(TimeStampedModel):
             and self.revoked_at is None
             and self.expires_at > timezone.now()
         )
+
+    @property
+    def is_from_staff(self):
+        """Offered by the back office rather than by the workshop's owner."""
+        return self.offered_by_staff_id is not None
 
     def save(self, *args, **kwargs):
         if not self.expires_at:

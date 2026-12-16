@@ -1,6 +1,6 @@
 "use client";
 
-import {ArrowRight, Loader2, UserPlus} from "lucide-react";
+import {ArrowRight, Building2, Loader2, UserPlus} from "lucide-react";
 import {useTranslations} from "next-intl";
 import {useEffect, useState} from "react";
 
@@ -23,6 +23,13 @@ import type {WaitingInvitation} from "@/lib/types";
  * proved the number, which is the only thing an invitation asks for. What it
  * does ask is that accepting be deliberate, so this is a card with a button
  * rather than something that happens to them.
+ *
+ * Two kinds of offer, and the second is why that placement matters even more.
+ * A manager invitation comes from a workshop's owner. An ownership claim comes
+ * from the back office, for a listing a field officer drafted that nobody ever
+ * signed up to run: the workshop is already on the site, under their name, and
+ * this is the first they hear of it. So it reads as theirs rather than as a job
+ * offer, and it carries a plain way to say it is not.
  */
 export function TrainerInvitations({onAccepted}: {onAccepted?: () => void}) {
   const t = useTranslations("TrainerInvitations");
@@ -66,19 +73,36 @@ export function TrainerInvitations({onAccepted}: {onAccepted?: () => void}) {
         <Card key={invite.id} className="border-[var(--color-brand)] bg-[var(--color-brand-soft)]">
           <CardHeader className="gap-2">
             <Badge variant="secondary" className="w-fit">
-              <UserPlus aria-hidden="true" />
-              {t("label")}
+              {invite.is_ownership ? (
+                <Building2 aria-hidden="true" />
+              ) : (
+                <UserPlus aria-hidden="true" />
+              )}
+              {t(invite.is_ownership ? "claimLabel" : "label")}
             </Badge>
             <CardTitle className="text-lg leading-snug sm:text-xl">
-              {t("heading", {who: invite.invited_by || t("someone"), workshop: invite.workshop})}
+              {t(invite.is_ownership ? "claimHeading" : "heading", {
+                who: invite.invited_by || t("someone"),
+                workshop: invite.workshop,
+              })}
             </CardTitle>
             <CardDescription>
-              {t("terms", {role: invite.role_label, date: invite.expires_on})}
+              {invite.is_ownership
+                ? t("claimTerms", {date: invite.expires_on})
+                : t("terms", {role: invite.role_label, date: invite.expires_on})}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <p className="text-sm leading-6 text-[var(--color-muted-foreground)]">{t("can")}</p>
-            <p className="text-sm leading-6 text-[var(--color-muted-foreground)]">{t("cannot")}</p>
+            {/* Two different offers. A place on somebody else's workshop comes
+                with a line on what it does not include, because the limits are
+                the point. The workshop itself has no such line -- it is theirs
+                -- so what it needs instead is a way to say "not mine". */}
+            <p className="text-sm leading-6 text-[var(--color-muted-foreground)]">
+              {t(invite.is_ownership ? "claimCan" : "can")}
+            </p>
+            <p className="text-sm leading-6 text-[var(--color-muted-foreground)]">
+              {t(invite.is_ownership ? "claimNotYou" : "cannot")}
+            </p>
             {error ? (
               <p role="alert" className="text-sm text-[var(--color-destructive)]">
                 {error}
@@ -109,8 +133,13 @@ export function TrainerInvitations({onAccepted}: {onAccepted?: () => void}) {
             {/* Kept in sight on purpose. Helping here and having a workshop of
                 your own are both real, and the model allows both at once --
                 somebody who cannot see this door will think accepting used up
-                their chance. */}
-            <p className="text-xs leading-5 text-[var(--color-muted-foreground)]">{t("ownToo")}</p>
+                their chance. Left off an ownership claim, where it would be
+                false: that listing IS their own. */}
+            {invite.is_ownership ? null : (
+              <p className="text-xs leading-5 text-[var(--color-muted-foreground)]">
+                {t("ownToo")}
+              </p>
+            )}
           </CardContent>
         </Card>
       ))}

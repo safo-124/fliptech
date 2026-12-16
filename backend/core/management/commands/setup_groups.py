@@ -57,6 +57,18 @@ OPERATIONS_LEAD_EXTRA = [
     ("trainees", "supportsession", ["view"]),
     ("trainees", "supportsessionevent", ["view"]),
     ("providers", "traineraccount", ["view", "change"]),
+    # Who is on a workshop, and who has been offered a place on it. Without
+    # these the back office cannot tell a listing a field officer drafted from
+    # one its owner submitted, and cannot see that a stranded listing has
+    # already been offered to somebody -- the two questions the "Offer this
+    # listing to its owner" action is answered from. Read-only inlines either
+    # way: staff never put a person on a workshop (providers/admin.py).
+    #
+    # Here rather than with the field officer because both carry a trainer's
+    # phone number, which sits in this list already, and because the action
+    # itself is gated on publish_provider.
+    ("providers", "providermembership", ["view"]),
+    ("providers", "providerinvite", ["view"]),
     # ID numbers tried on a second account, refused. Read beside the accounts
     # above, whose ID photos are what tells the two cases apart.
     ("providers", "idnumberclash", ["view"]),

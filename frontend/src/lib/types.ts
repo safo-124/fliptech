@@ -1257,7 +1257,14 @@ export type TrainerTeam = {
 export type WaitingInvitation = {
   id: number;
   workshop: string;
+  /** Who is asking. The brand name when the back office offered a stranded
+   *  listing, since the officer's own name means nothing to the reader. */
   invited_by: string;
   role_label: string;
+  /** An offer of the listing itself rather than a place on it: a workshop a
+   *  field officer drafted and nobody ever claimed. It reads differently,
+   *  because what is on offer is theirs rather than a job. */
+  is_ownership: boolean;
+  from_staff: boolean;
   expires_on: string;
 };

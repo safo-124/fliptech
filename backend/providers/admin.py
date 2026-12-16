@@ -26,9 +26,12 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
+from django.utils.timezone import localtime
 from django.views.decorators.http import require_POST
 from import_export.admin import ExportActionMixin
+from phonenumber_field.formfields import PhoneNumberField
 from simple_history.admin import SimpleHistoryAdmin
 
 from accounts.removal_admin import ProviderRemovalAdmin, TrainerRemovalAdmin
@@ -36,7 +39,7 @@ from core.name_check_admin import NameCheckMixin
 from core.ranged import serve_private_file
 from core.site_links import provider_page_url
 
-from . import admin_upload, queues, video_uploads
+from . import admin_upload, owner_messages, queues, team, video_uploads
 from .admin_outbox import OwnerMessagesAdminMixin
 from .lifecycle import (
     ProviderTransitionError,
@@ -55,6 +58,7 @@ from .models import (
     OwnerNotice,
     Provider,
     ProviderEvidence,
+    ProviderInvite,
     ProviderMembership,
     ProviderPhoto,
     ProviderVideo,
@@ -85,6 +89,11 @@ PROVIDER_QUEUE_DESCRIPTIONS = {
     ),
     "due_confirmation": "Published providers due for the regular 90-day fees and intake check.",
     "no_photo": "Published listings that still need a useful workshop photograph.",
+    "nobody_on_it": (
+        "Published listings no trainer account can reach: nobody to correct a fee, answer "
+        "through the portal or clear the 90-day check. Use “Offer this listing to its "
+        "owner” to send the owner a claim they accept by signing in."
+    ),
     "no_programme": "Published providers with no training programme attached.",
     "no_upcoming_intake": "Published providers with no open intake scheduled in the future.",
 }
@@ -132,6 +141,12 @@ class ProviderMembershipInline(admin.TabularInline):
 
     Ownership is never edited here. It is created by the trainer's first save
     and is structural — see the unique constraints on ProviderMembership.
+
+    Still read-only, deliberately, now that staff have a supported route for a
+    listing with nobody on it. That route is the "Offer this listing to its
+    owner" action, which writes an offer the owner claims by signing in. Making
+    these rows editable would be the other thing — staff deciding whose
+    workshop this is — and that is what the read-only inline exists to prevent.
     """
 
     model = ProviderMembership
@@ -151,6 +166,59 @@ class ProviderMembershipInline(admin.TabularInline):
         )
 
     def has_add_permission(self, request, obj=None):
+        return False
+
+
+class ProviderInviteInline(admin.TabularInline):
+    """Offers of a place on this workshop that nobody has taken yet.
+
+    Here so that an officer can see an offer of ownership is already waiting
+    before sending a second one, and can tell a number that was typed wrongly
+    from one that has simply not signed in yet. Withdrawing is a tick and a
+    save; accepting is not something staff can do from here, because the whole
+    point is that the owner does it themselves.
+    """
+
+    model = ProviderInvite
+    extra = 0
+    max_num = 0
+    can_delete = False
+    fields = ("phone", "role", "sent_by", "created_at", "expires_at", "state", "revoked_at")
+    readonly_fields = ("phone", "role", "sent_by", "created_at", "expires_at", "state")
+    # Withdrawn and lapsed rows stay, which is why this is not called
+    # "waiting": "we offered this a month ago and nobody came" is the thing an
+    # officer most needs to know before offering it again.
+    verbose_name_plural = "Invitations and claims not taken up"
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .filter(accepted_at__isnull=True)
+            .select_related("invited_by", "offered_by_staff")
+        )
+
+    @admin.display(description="Sent by")
+    def sent_by(self, obj):
+        if obj.is_from_staff:
+            return f"{obj.offered_by_staff} (back office)"
+        return obj.invited_by.full_name or str(obj.invited_by.phone)
+
+    @admin.display(description="State")
+    def state(self, obj):
+        if obj.revoked_at is not None:
+            return "Withdrawn"
+        if obj.is_live:
+            return "Waiting"
+        return "Lapsed"
+
+    def has_add_permission(self, request, obj=None):
+        """Sent through the action, not typed in here.
+
+        The action refuses a listing that already has an owner and stands down
+        a lapsed offer first; a row added straight into the table would do
+        neither, and could write an owner claim on a workshop that has one.
+        """
         return False
 
 
@@ -196,6 +264,28 @@ class WorkQueueFilter(admin.SimpleListFilter):
     def queryset(self, request, queryset):
         queue = queues.QUEUES_BY_KEY.get(self.value())
         return queue.narrow(queryset) if queue else queryset
+
+
+class OfferOwnershipForm(forms.Form):
+    """The number a stranded listing is being offered to."""
+
+    phone = PhoneNumberField(
+        label="The owner's mobile number",
+        help_text=(
+            "The number the owner signs in with. Check it against the visit notes: an offer "
+            "sent to the wrong number cannot be accepted by the right person, and if those "
+            "digits belong to somebody else they will be shown this workshop's name."
+        ),
+        widget=forms.TextInput(attrs={"placeholder": "+233 20 111 2233", "inputmode": "tel"}),
+    )
+    confirm = forms.BooleanField(
+        label="I have this number from the workshop itself, not from a guess",
+        help_text=(
+            "Nothing is handed over now. The owner is offered the listing and claims it by "
+            "signing in, which is the same proof every other trainer gives. The offer lapses "
+            "on its own after a fortnight and can be withdrawn before then."
+        ),
+    )
 
 
 class ReturnForChangesForm(forms.Form):
@@ -282,6 +372,7 @@ class ProviderAdmin(
     # connection cannot lose the whole visit. See admin_upload.py.
     inlines = [
         ProviderMembershipInline,
+        ProviderInviteInline,
         VerificationInline,
         GovernmentStatusInline,
         ProviderEvidenceInline,
@@ -402,6 +493,7 @@ class ProviderAdmin(
         "return_for_changes",
         "approve_listing_photos",
         "hide_listing_photos",
+        "offer_ownership",
     ]
     change_form_template = "admin/providers/provider/change_form.html"
 
@@ -726,6 +818,106 @@ class ProviderAdmin(
                 f"{skipped} skipped: only listings pending approval can be published.",
                 level=messages.WARNING,
             )
+
+    @admin.action(description="Offer this listing to its owner")
+    def offer_ownership(self, request, queryset):
+        """Put a stranded listing in reach of the person who runs it.
+
+        A listing a field officer drafted has nobody on it: it is on the site,
+        and there is no account that can correct a fee, answer through the
+        portal, clear the 90-day check or ask for it to come down. Until now
+        the only fix was database access, because the membership inline is
+        read-only so that staff cannot move one person's workshop to another.
+
+        This does not move anything. It writes an offer addressed to a phone
+        number, which the owner accepts by signing in — the same proof every
+        other trainer gives, and the reason a mistyped number costs nothing but
+        a fortnight's wait. See providers/team.py.
+
+        One listing at a time: each needs its own number, so a bulk selection
+        has nothing sensible to do. The intermediate page follows
+        return_for_changes, and Django has already resolved a select-across by
+        the time an action runs, so re-posting the ids keeps the selection.
+        """
+        # publish_provider, not change_provider. A field officer may already
+        # edit every field on a published listing, but an offer is a different
+        # power: offered to their own number, a stranded workshop brings its
+        # shop, its payouts and its course money with it. That is the second
+        # pair of eyes this permission exists for.
+        if not request.user.has_perm("providers.publish_provider"):
+            self.message_user(
+                request,
+                "Offering a listing to an owner is an operations lead's decision.",
+                level=messages.ERROR,
+            )
+            return None
+
+        if len(queryset) != 1:
+            self.message_user(
+                request,
+                "Select one listing. Each offer goes to its own phone number, so there is "
+                "nothing sensible to do with several at once.",
+                level=messages.ERROR,
+            )
+            return None
+
+        provider = queryset[0]
+
+        if "apply" in request.POST:
+            form = OfferOwnershipForm(request.POST)
+            if form.is_valid():
+                try:
+                    invite = team.offer_ownership(
+                        provider=provider,
+                        phone=form.cleaned_data["phone"],
+                        staff_user=request.user,
+                    )
+                except team.TeamError as exc:
+                    self.message_user(request, str(exc), level=messages.ERROR)
+                    return None
+                # The link is the other half of the job. An offer nobody is
+                # told about simply lapses, and this is not an OwnerNotice on
+                # the "Messages to send" page: the officer who just decided
+                # this is the one holding the phone.
+                self.message_user(
+                    request,
+                    format_html(
+                        "{} offered to {}. They become the owner when they next sign in, and "
+                        "the offer lapses on {} if they do not. "
+                        '<a href="{}" target="_blank" rel="noopener">Tell them on WhatsApp</a> '
+                        "— nothing is sent for you.",
+                        provider.name,
+                        str(invite.phone),
+                        date_format(localtime(invite.expires_at), "DATE_FORMAT"),
+                        owner_messages.claim_url(provider, invite.phone),
+                    ),
+                )
+                return None
+        else:
+            form = OfferOwnershipForm(
+                # The number the officer recorded at the visit, when there is
+                # one. Pre-filled rather than typed again, because retyping a
+                # number that is already on the record is where a digit goes
+                # missing — but still shown, and still confirmed.
+                initial={"phone": provider.owner_phone or provider.contact_phone or ""}
+            )
+
+        return TemplateResponse(
+            request,
+            "admin/providers/provider/offer_ownership.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": f"Offer {provider.name} to its owner",
+                "opts": self.model._meta,
+                "queryset": queryset,
+                "provider": provider,
+                "members": team.members_of(provider),
+                "waiting": team.live_invites_for(provider),
+                "form": form,
+                "media": self.media + form.media,
+                "action_checkbox_name": ACTION_CHECKBOX_NAME,
+            },
+        )
 
     @admin.action(description="Return selected for trainer changes")
     def return_for_changes(self, request, queryset):

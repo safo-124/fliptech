@@ -3842,7 +3842,12 @@
     "accept": "Accept",
     "notNow": "Not now",
     "ownToo": "This is not your own listing. Helping here is separate from having a workshop of your own, and you can still set one up from this number.",
-    "failed": "That did not work. Try again."
+    "failed": "That did not work. Try again.",
+    "claimLabel": "Your workshop",
+    "claimHeading": "{who} listed {workshop} and is offering it to you to run",
+    "claimTerms": "You would become its owner. Lapses on {date}.",
+    "claimCan": "You will be able to correct the details, add courses, answer enquiries, set where its money is paid, and ask for the listing to come down.",
+    "claimNotYou": "If this is not your workshop, choose Not now. Nothing is yours until you accept, and the offer lapses on its own."
   },
   "TrainerWorkspace": {
     "label": "Which workshop",

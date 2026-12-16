@@ -12,6 +12,7 @@ colleague usually has none, and pushing them into the sign-up wizard before
 they can accept would be the wrong way round.
 """
 
+from django.conf import settings
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_protect
@@ -45,12 +46,25 @@ def _member_payload(membership):
     }
 
 
+def _sender_name(invite):
+    """Who is asking, in words the person reading can weigh up.
+
+    A staff offer says the brand rather than the officer's name. A trainer has
+    no way to know who Ama from operations is, whereas "Fliiptech asked you to
+    take over your listing" can be checked against the site visit they
+    remember.
+    """
+    if invite.is_from_staff:
+        return settings.BRAND_NAME
+    return invite.invited_by.full_name or ""
+
+
 def _invite_payload(invite):
     return {
         "id": invite.pk,
         "phone": str(invite.phone),
         "role": invite.role,
-        "invited_by": invite.invited_by.full_name or "",
+        "invited_by": _sender_name(invite),
         "sent_on": invite.created_at.date().isoformat(),
         "expires_on": invite.expires_at.date().isoformat(),
     }
@@ -169,8 +183,12 @@ class TrainerInvitationsView(_TrainerTeam):
                     {
                         "id": invite.pk,
                         "workshop": invite.provider.name,
-                        "invited_by": invite.invited_by.full_name or "",
+                        "invited_by": _sender_name(invite),
                         "role_label": ProviderMembership.Role(invite.role).label,
+                        # An offer of the listing itself reads differently from
+                        # an offer of a place on it, and the card says so.
+                        "is_ownership": invite.role == ProviderMembership.Role.OWNER,
+                        "from_staff": invite.is_from_staff,
                         "expires_on": invite.expires_at.date().isoformat(),
                     }
                     for invite in waiting

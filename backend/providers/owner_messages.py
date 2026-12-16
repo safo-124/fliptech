@@ -224,3 +224,38 @@ def mark_notice_sent(notice, *, actor, now=None):
         notice.sent_at = now
         notice.sent_by = actor
     return bool(updated)
+
+
+def claim_message(provider):
+    """What an officer sends after offering a listing to its owner.
+
+    Not an OwnerNotice, so not on the "Messages to send" page. The three kinds
+    there are queued by the system and sent later by whoever is holding the
+    phone; this one is a particular officer finishing a particular decision,
+    and queuing it would separate the sending from the deciding.
+
+    It leads with the listing, not the offer. "Your workshop is on our site" is
+    something the owner can check in a second; "you have been offered
+    ownership" is a sentence nobody expects to read about their own yard.
+    """
+    text = (
+        f"{greeting(provider)}this is {settings.BRAND_NAME} Skills Hub. We listed "
+        f"{provider.name} after visiting, and trainees are finding you through it."
+    )
+    link = listing_link(provider)
+    if link:
+        text += f"\n\nThis is the page:\n{link}"
+    text += (
+        f"\n\nThe listing is yours to run, but no account is attached to it yet, so nobody "
+        f"can change the fees or the start dates. Sign in with this number and it will be "
+        f"waiting for you to accept:\n{site_link('/trainer/dashboard')}"
+        f"\n\nThere is no code to type — signing in with this number is enough. If you would "
+        f"rather the listing came down, reply here and we will take it off."
+    )
+    return text
+
+
+def claim_url(provider, phone):
+    """`phone` rather than the listing's own number: the offer was made to a
+    particular number, and that is the one to tell."""
+    return chat_url(phone, claim_message(provider))
