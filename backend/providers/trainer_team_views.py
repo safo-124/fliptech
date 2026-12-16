@@ -201,7 +201,11 @@ class TrainerInvitationsView(_TrainerTeam):
 class TrainerInvitationAcceptView(_TrainerTeam):
     """POST: take up an invitation addressed to this number."""
 
-    @extend_schema(responses={200: None})
+    # request=None because this POST carries no body: the invitation is named
+    # in the URL and the signed-in number is the whole of the claim. Without
+    # it drf-spectacular tries to guess a request serializer, fails, and drops
+    # the view from the schema altogether rather than documenting it as it is.
+    @extend_schema(request=None, responses={200: None})
     def post(self, request, invite_id):
         account = self.account(request)
         membership, _created = team.accept_invite(invite_id=invite_id, account=account)
