@@ -286,6 +286,12 @@ def test_trainer_login_rotates_to_httponly_revocable_session(csrf_client, monkey
         "account_note": "",
         # The ID photo is taken on the first step, before there is a profile.
         "has_id_document": False,
+        # On no workshop yet, so no seat and nothing to choose between. Pinned
+        # to the exact payload because a trainer who has registered nothing
+        # must still get a session: this is what somebody signing in to accept
+        # an invitation sees first.
+        "role": None,
+        "workspaces": [],
         "profile": None,
     }
     assert old_key != new_key
@@ -691,6 +697,8 @@ def test_a_second_trainer_session_never_sees_the_first_owners_profile(
     # both are None for a trainer who has not started one.
     assert csrf_client.get(reverse("trainer-profile")).json() == {
         "profile": None,
+        # No listing resolved, so no seat on one either.
+        "role": None,
         "blockers": None,
         "blockers_without_declarations": None,
         "declarations_needed": None,

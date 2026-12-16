@@ -3815,5 +3815,44 @@
     "onlineSoon": "Learners will see this course once Fliiptech opens more than one online course per centre. Add its lessons now.",
     "lessonsAndPage": "Lessons and page",
     "addLessons": "Add lessons"
+  },
+  "TrainerTeam": {
+    "heading": "People",
+    "lead": "Anyone here can run the workshop day to day. Only you can add or remove people, or change where the money goes.",
+    "unnamed": "Not named yet",
+    "remove": "Remove {name}",
+    "waiting": "Invited. Lapses {date}",
+    "withdraw": "Withdraw",
+    "nothingToPassOn": "Nothing to pass on. It is waiting for them the next time they sign in with that number.",
+    "invite": "Invite someone",
+    "phoneLabel": "Their phone number",
+    "checkTwice": "Check it twice. An invitation goes to whoever holds that number.",
+    "send": "Send the invitation",
+    "cancel": "Cancel",
+    "failed": "That did not work. Try again.",
+    "whatManager": "A manager can add and change courses, answer enquiries, run the shop and post photographs. They cannot change where the money is paid, invite or remove anyone, or take the listing down."
+  },
+  "TrainerInvitations": {
+    "label": "An invitation",
+    "someone": "Someone",
+    "heading": "{who} has asked you to help run {workshop}",
+    "terms": "As {role}. Lapses on {date}.",
+    "can": "You will be able to add courses, answer enquiries and run the shop for this workshop.",
+    "cannot": "You will not be able to change where its money is paid, invite anyone, or take it down.",
+    "accept": "Accept",
+    "notNow": "Not now",
+    "ownToo": "This is not your own listing. Helping here is separate from having a workshop of your own, and you can still set one up from this number.",
+    "failed": "That did not work. Try again.",
+    "claimLabel": "Your workshop",
+    "claimHeading": "{who} listed {workshop} and is offering it to you to run",
+    "claimTerms": "You would become its owner. Lapses on {date}.",
+    "claimCan": "You will be able to correct the details, add courses, answer enquiries, set where its money is paid, and ask for the listing to come down.",
+    "claimNotYou": "If this is not your workshop, choose Not now. Nothing is yours until you accept, and the offer lapses on its own."
+  },
+  "TrainerWorkspace": {
+    "label": "Which workshop",
+    "asManager": "You help here",
+    "managedOption": "{name} (helping)",
+    "registerYourOwn": "Set up your own workshop"
   }
 }

@@ -36,7 +36,7 @@ from rest_framework.views import APIView
 
 from appsupport.notify import notify
 from core.sms import send_sms
-from providers.trainer_views import IsActiveTrainer, _account, _profile_for
+from providers.trainer_views import IsActiveTrainer, _account, _listing_for, _owned_listing_for
 
 from . import paystack
 from .learner import question_payload, rating_summary, review_payload
@@ -78,7 +78,15 @@ class TrainerView(APIView):
     permission_classes = [IsAuthenticated, IsActiveTrainer]
 
     def provider(self, request):
-        provider = _profile_for(_account(request))
+        """The listing this request is for, owned or managed."""
+        provider = _listing_for(request)
+        if provider is None:
+            raise NotFound(_("Create your workshop details first."))
+        return provider
+
+    def owned(self, request):
+        """The same, refused unless they own it. For spending money."""
+        provider = _owned_listing_for(request)
         if provider is None:
             raise NotFound(_("Create your workshop details first."))
         return provider
@@ -769,6 +777,9 @@ class StudioBoostView(TrainerView):
 
     @extend_schema(request=None, responses={201: None})
     def post(self, request):
+        # Reading what sponsorship brought is the whole team's; buying it
+        # spends the workshop's money, which is the owner's alone.
+        self.owned(request)
         provider, offer = self.picked(request)
         try:
             days = int(request.data.get("days"))

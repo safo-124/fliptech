@@ -1,0 +1,127 @@
+{% extends "admin/base_site.html" %}
+{% load i18n l10n admin_urls %}
+
+{% comment %}
+  Confirmation page for the "offer this listing to its owner" action.
+
+  Modelled on return_for_changes.html, which is modelled on Django's own
+  delete_selected_confirmation: the action posts back to the changelist with
+  the same selection, so the selected id is re-sent as a hidden field.
+
+  It leads with who is already on the listing, because the officer's first
+  question is whether this listing is really stranded, and the second is
+  whether somebody has already been offered it.
+{% endcomment %}
+
+{% block bodyclass %}{{ block.super }} offer-ownership-page{% endblock %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+    &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+    &rsaquo; {% translate 'Offer to owner' %}
+  </div>
+{% endblock %}
+
+{% block content %}
+  <div id="content-main">
+    <p class="help" style="margin-bottom: 16px">
+      {% blocktranslate with name=provider.name %}
+        Nothing is handed over on this page. {{ name }} is offered to a phone number, and
+        whoever signs in with that number becomes its owner &mdash; the same proof every other
+        trainer gives. Until they do, nothing has changed.
+      {% endblocktranslate %}
+    </p>
+
+    {% if members %}
+      <ul class="messagelist">
+        <li class="warning">
+          {% translate 'Somebody is already on this listing:' %}
+          {% for membership in members %}
+            {{ membership.trainer.phone }} ({{ membership.get_role_display }}){% if not forloop.last %}, {% endif %}
+          {% endfor %}.
+          {% translate 'A listing that already has an owner cannot be offered: handing one person&rsquo;s workshop to another is not a back-office decision.' %}
+        </li>
+      </ul>
+    {% endif %}
+
+    {% if waiting %}
+      <ul class="messagelist">
+        <li class="warning">
+          {% translate 'An offer is already waiting:' %}
+          {% for invite in waiting %}
+            {{ invite.phone }} ({% translate 'lapses' %} {{ invite.expires_at|date:"j F Y" }}){% if not forloop.last %}, {% endif %}
+          {% endfor %}.
+          {% translate 'Withdraw it on the listing&rsquo;s own page before sending another.' %}
+        </li>
+      </ul>
+    {% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+
+      <div class="module" style="margin-bottom: 16px">
+        <h2>{% translate 'The listing' %}</h2>
+        <table>
+          <tr>
+            <th>{% translate 'Workshop' %}</th>
+            <td>
+              <a href="{% url 'admin:providers_provider_change' provider.pk %}">{{ provider.name }}</a>
+              <span class="mini"> &mdash; {{ provider.get_status_display }}</span>
+            </td>
+          </tr>
+          <tr>
+            <th>{% translate 'Owner on the record' %}</th>
+            <td>{{ provider.owner_name|default:"&mdash;" }}</td>
+          </tr>
+          <tr>
+            <th>{% translate 'Number on the record' %}</th>
+            <td>{{ provider.owner_phone|default:"&mdash;" }}</td>
+          </tr>
+          <tr>
+            <th>{% translate 'Public contact' %}</th>
+            <td>{{ provider.contact_phone|default:"&mdash;" }}</td>
+          </tr>
+          <tr>
+            <th>{% translate 'Where it is' %}</th>
+            <td>{{ provider.area.name }}{% if provider.address %} &mdash; {{ provider.address }}{% endif %}</td>
+          </tr>
+        </table>
+      </div>
+
+      <fieldset class="module aligned">
+        <h2>{% translate 'Who to offer it to' %}</h2>
+        {% for field in form %}
+          <div class="form-row{% if field.errors %} errors{% endif %}">
+            {% if field.errors %}{{ field.errors }}{% endif %}
+            <div>
+              {{ field.label_tag }}
+              {{ field }}
+              {% if field.help_text %}
+                <div class="help">{{ field.help_text }}</div>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </fieldset>
+
+      <p class="help" style="margin-top: 16px">
+        {% translate 'Nothing is sent automatically. Once the offer is written you will be given a WhatsApp link to tell the owner from your own phone, the same way enquiry alerts go out.' %}
+      </p>
+
+      {% for obj in queryset %}
+        <input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk|unlocalize }}">
+      {% endfor %}
+      <input type="hidden" name="action" value="offer_ownership">
+      <input type="hidden" name="apply" value="1">
+
+      <div class="submit-row" style="margin-top: 16px">
+        <input type="submit" class="default" value="{% translate 'Send the offer' %}">
+        <a href="{% url opts|admin_urlname:'changelist' %}" class="button cancel-link">
+          {% translate 'Cancel' %}
+        </a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

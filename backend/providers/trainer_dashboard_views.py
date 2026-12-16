@@ -31,7 +31,7 @@ from rest_framework.views import APIView
 from enquiries.models import Enquiry, EnquiryOutcome
 
 from .dashboard import dashboard_payload, enquiry_payload
-from .trainer_views import IsActiveTrainer, _account, _profile_for
+from .trainer_views import IsActiveTrainer, _listing_for
 
 
 class TrainerOwnDashboardView(APIView):
@@ -47,7 +47,7 @@ class TrainerOwnDashboardView(APIView):
 
     @extend_schema(responses={200: None})
     def get(self, request):
-        provider = _profile_for(_account(request))
+        provider = _listing_for(request)
         if provider is None:
             raise NotFound("No listing exists for this account yet.")
         return Response(dashboard_payload(provider))
@@ -65,7 +65,7 @@ class TrainerOwnEnquiriesView(APIView):
 
     @extend_schema(responses={200: None})
     def get(self, request):
-        provider = _profile_for(_account(request))
+        provider = _listing_for(request)
         if provider is None:
             raise NotFound("No listing exists for this account yet.")
         return Response(enquiry_payload(provider))
@@ -95,7 +95,7 @@ class TrainerEnquiryRepliedView(APIView):
 
     @extend_schema(request=None, responses={200: None})
     def post(self, request, reference_code):
-        provider = _profile_for(_account(request))
+        provider = _listing_for(request)
         if provider is None:
             raise NotFound("No listing exists for this account yet.")
 

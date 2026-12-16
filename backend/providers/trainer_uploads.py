@@ -50,17 +50,24 @@ logger = logging.getLogger(__name__)
 MAX_PHOTOS_PER_KIND = 8
 
 
-def _editable_provider_or_error(account):
-    """The trainer's own draft, or a refusal.
+def _editable_provider_or_error(request):
+    """The listing this request is working on, or a refusal.
 
     Returns (provider, error_response). Uploading into a listing that is
     already under review would change what the admin is looking at midway
     through the decision, so the same status gate the profile form uses
     applies here.
-    """
-    from .trainer_profiles import EDITABLE_STATUSES, get_owned_profile
 
-    provider = get_owned_profile(account)
+    A manager as well as the owner: photographs of the workshop and of work
+    done are the first thing to go out of date, and a colleague who can answer
+    the phone but not replace a two-year-old photograph is half a colleague.
+    The ID card is the other upload in this module and stays the account's
+    own -- see TrainerIdPhotoView.
+    """
+    from .trainer_profiles import EDITABLE_STATUSES
+    from .trainer_views import _listing_for
+
+    provider = _listing_for(request)
     if provider is None:
         return None, Response(
             {"detail": _("Create your workshop details before adding files.")},
@@ -92,13 +99,12 @@ class TrainerPhotoUploadView(APIView):
         responses={201: TrainerPhotoSerializer},
     )
     def post(self, request):
-        from .trainer_views import IsActiveTrainer, _account
+        from .trainer_views import IsActiveTrainer
 
         if not IsActiveTrainer().has_permission(request, self):
             return Response({"detail": _("Not a trainer.")}, status=status.HTTP_403_FORBIDDEN)
 
-        account = _account(request)
-        provider, error = _editable_provider_or_error(account)
+        provider, error = _editable_provider_or_error(request)
         if error is not None:
             return error
 
@@ -196,13 +202,12 @@ class TrainerPhotoDeleteView(APIView):
 
     @extend_schema(request=None, responses={204: None})
     def delete(self, request, photo_id):
-        from .trainer_views import IsActiveTrainer, _account
+        from .trainer_views import IsActiveTrainer
 
         if not IsActiveTrainer().has_permission(request, self):
             return Response({"detail": _("Not a trainer.")}, status=status.HTTP_403_FORBIDDEN)
 
-        account = _account(request)
-        provider, error = _editable_provider_or_error(account)
+        provider, error = _editable_provider_or_error(request)
         if error is not None:
             return error
 
@@ -342,12 +347,12 @@ class TrainerLogoView(APIView):
         responses={201: TrainerLogoSerializer},
     )
     def post(self, request):
-        from .trainer_views import IsActiveTrainer, _account
+        from .trainer_views import IsActiveTrainer
 
         if not IsActiveTrainer().has_permission(request, self):
             return Response({"detail": _("Not a trainer.")}, status=status.HTTP_403_FORBIDDEN)
 
-        provider, error = _editable_provider_or_error(_account(request))
+        provider, error = _editable_provider_or_error(request)
         if error is not None:
             return error
 
@@ -381,12 +386,12 @@ class TrainerLogoView(APIView):
 
     @extend_schema(request=None, responses={204: None})
     def delete(self, request):
-        from .trainer_views import IsActiveTrainer, _account
+        from .trainer_views import IsActiveTrainer
 
         if not IsActiveTrainer().has_permission(request, self):
             return Response({"detail": _("Not a trainer.")}, status=status.HTTP_403_FORBIDDEN)
 
-        provider, error = _editable_provider_or_error(_account(request))
+        provider, error = _editable_provider_or_error(request)
         if error is not None:
             return error
 

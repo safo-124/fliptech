@@ -88,6 +88,20 @@ def shown_as_stale(queryset: QuerySet) -> QuerySet:
     )
 
 
+def nobody_on_it(queryset: QuerySet) -> QuerySet:
+    """Published, and no trainer account can reach it.
+
+    A listing a field officer drafted that nobody ever claimed. It is on the
+    site, so trainees are being sent to it, and there is no one who can
+    correct a fee, answer through the portal, clear the 90-day prompt or ask
+    for it to come down.
+
+    Published only. A draft with nobody on it is an officer's work in
+    progress, not a problem.
+    """
+    return published(queryset).filter(trainer_memberships__isnull=True)
+
+
 def no_photo(queryset: QuerySet) -> QuerySet:
     return published(queryset).filter(photos__isnull=True)
 
@@ -136,6 +150,10 @@ QUEUES: tuple[Queue, ...] = (
     Queue("awaiting_approval", "Awaiting approval", awaiting_approval),
     # A subset of the queue above, so a filter rather than a second badge.
     Queue("submitted_by_owner", "Submitted by owner", submitted_by_owner, sidebar=False),
+    # Above the visit queues on purpose. An unvisited listing is one we have
+    # not checked; a listing with nobody on it is one nobody can fix, and it
+    # is already in front of trainees.
+    Queue("nobody_on_it", "Nobody on it", nobody_on_it),
     Queue("never_visited", "Never visited", never_visited),
     Queue("due_revisit", "Visit over a year old", due_revisit),
     Queue("shown_as_stale", "Shown as unconfirmed", shown_as_stale),

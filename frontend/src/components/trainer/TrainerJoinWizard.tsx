@@ -1087,7 +1087,13 @@ function TrainerJoinWizardForm() {
         if (nextSession.authenticated) {
           setPhone(nextSession.phone);
           setHasIdDocument(nextSession.has_id_document ?? false);
-          if (nextSession.profile) {
+          // A manager resolves a listing now, but not one this wizard may
+          // touch: everything it saves lands on the workshop this ACCOUNT
+          // owns. Prefilling from the workshop they help at would turn
+          // "register my own yard", which is a real and allowed thing, into a
+          // copy of somebody else's. So they start on a blank draft, the same
+          // as anybody with no listing.
+          if (nextSession.profile && nextSession.role !== "manager") {
             setProfile(nextSession.profile);
             reset(draftFromTrainerProfile(nextSession.profile));
         setPinConfirmed(true);
@@ -1257,9 +1263,10 @@ function TrainerJoinWizardForm() {
           : await verifyTrainerCode(challengeId, phone, code);
       if (!nextSession.authenticated) throw new Error(t("sessionNotCreated"));
       setSession(nextSession);
-      setProfile(nextSession.profile);
+      setProfile(nextSession.role === "manager" ? null : nextSession.profile);
       setHasIdDocument(nextSession.has_id_document ?? false);
-      if (nextSession.profile) {
+      // Same as on first load: a managed listing is not this wizard's to edit.
+      if (nextSession.profile && nextSession.role !== "manager") {
         reset(draftFromTrainerProfile(nextSession.profile));
         setStep(nextSession.profile.editable ? "you" : "submitted");
       } else {
@@ -1533,7 +1540,7 @@ function TrainerJoinWizardForm() {
       const submitted = await submitTrainerProfile();
       removeDraft(TRAINER_PROFILE_DRAFT);
       setProfile(submitted);
-      setSession({authenticated: true, phone, profile: submitted});
+      setSession((current) => (current?.authenticated ? {...current, profile: submitted} : current));
       setStep("submitted");
     } catch (reason) {
       if (reason instanceof TrainerApiError) applyApiErrors(reason);

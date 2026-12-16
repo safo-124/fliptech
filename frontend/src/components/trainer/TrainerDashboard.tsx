@@ -30,6 +30,9 @@ import {InboxList} from "@/components/account/Inbox";
 import {TrainerEnquiries} from "@/components/trainer/TrainerEnquiries";
 import type {TrainerTab} from "@/components/trainer/TrainerNav";
 import {TRAINER_TAB_KEYS, useTrainerTabs} from "@/components/trainer/TrainerNav";
+import {TrainerInvitations} from "@/components/trainer/TrainerInvitations";
+import {TrainerTeam} from "@/components/trainer/TrainerTeam";
+import {TrainerWorkspaceCard} from "@/components/trainer/TrainerWorkspaceCard";
 import {TrainerCourseSales} from "@/components/trainer/TrainerCourseSales";
 import {TrainerReviews} from "@/components/trainer/TrainerReviews";
 import {TrainerCourses} from "@/components/trainer/TrainerCourses";
@@ -513,6 +516,7 @@ export function TrainerDashboard() {
     return (
       <>
       <TrainerAccountNotice session={session} />
+      <TrainerInvitations onAccepted={() => window.location.reload()} />
       <EmptyState title={t("createTitle")} description={t("createBody")} action={t("startProfile")} />
       </>
     );
@@ -525,6 +529,11 @@ export function TrainerDashboard() {
     ? tStatus(profile.status as "draft")
     : profile.status_label;
   const StatusIcon = appearance.Icon;
+  // A colleague who was invited onto this workshop rather than registering it.
+  // The server refuses the owner-only endpoints whatever this says; this is so
+  // a manager is not offered a form that will be refused, and above all is not
+  // shown an ID-card checklist belonging to somebody else.
+  const isManager = session.role === "manager";
   // Two separate checks by staff: the sign-up (is this person who they say,
   // from their ID) and the listing (are the workshop details right). Shown as
   // one status while both are waiting.
@@ -542,6 +551,11 @@ export function TrainerDashboard() {
           one place; the separate banner would be a second "waiting". */}
       {bothPending ? null : <TrainerAccountNotice session={session} />}
 
+      {/* Above the tabs, because somebody who already runs a workshop can be
+          invited to help at another -- the model allows owning one and
+          managing others at the same time. */}
+      <TrainerInvitations onAccepted={() => window.location.reload()} />
+
       <div className="gap-7 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
         <DashboardSidebar
           tabs={tabs}
@@ -552,15 +566,13 @@ export function TrainerDashboard() {
           busy={busy}
           canSignOut
         >
-          <div className="flex items-center gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-4 shadow-[var(--shadow-card)]">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--color-brand-soft)] text-[var(--color-brand-strong)]">
-              <Building2 aria-hidden="true" className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold leading-5">{profile.name}</p>
-              <p className="truncate text-xs text-[var(--color-muted-foreground)]">{statusLabel}</p>
-            </div>
-          </div>
+          <TrainerWorkspaceCard
+            workspaces={session.workspaces}
+            currentId={profile.id}
+            name={profile.name}
+            statusLabel={statusLabel}
+            role={session.role}
+          />
         </DashboardSidebar>
 
         <div className="min-w-0 space-y-5">
@@ -612,7 +624,11 @@ export function TrainerDashboard() {
                 </div>
               </div>
               <div className="flex w-full flex-col gap-2 sm:w-auto">
-                {profile.editable ? (
+                {/* The wizard behind this writes the listing this ACCOUNT
+                    owns, which for a manager is not the one on screen. Offered
+                    to a manager it would either be refused or, worse, register
+                    a second workshop carrying this one's details. */}
+                {profile.editable && !isManager ? (
                   <Button asChild variant="outline" className="w-full sm:w-auto">
                     <Link href="/trainer/join">
                       <FilePenLine aria-hidden="true" />
@@ -751,13 +767,18 @@ export function TrainerDashboard() {
           </Card>
         </section>
 
+        {isManager ? null : <TrainerTeam />}
+
       </div>
       ) : null}
 
       {/* Every course the centre teaches: add, change, copy, pause. */}
       {tab === "listing" ? <TrainerCourses onVideos={() => goTo("videos")} /> : null}
 
-      {tab === "overview" ? <TrainerShopCard /> : null}
+      {/* The shop is the owner's: it holds the payout number and the money.
+          Shown on a managed listing it would be the manager's own shop under
+          somebody else's workshop name. */}
+      {tab === "overview" && !isManager ? <TrainerShopCard /> : null}
 
       {/* What trainees said about the centre, and the trainer's replies. */}
       {tab === "overview" && profile.status === "published" ? <TrainerReviews /> : null}

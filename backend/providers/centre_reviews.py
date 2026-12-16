@@ -281,9 +281,9 @@ class _TrainerReviewView(APIView):
         return [IsAuthenticated(), IsActiveTrainer()]
 
     def provider(self, request):
-        from .trainer_views import _account, _profile_for
+        from .trainer_views import _listing_for
 
-        provider = _profile_for(_account(request))
+        provider = _listing_for(request)
         if provider is None:
             raise NotFound(_("Create your workshop details first."))
         return provider

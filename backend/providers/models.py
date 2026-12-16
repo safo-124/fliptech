@@ -15,6 +15,7 @@ Two rules from DATA_MODEL.md shape this module and should survive refactoring:
 """
 
 import secrets
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.gis.db import models as gis_models
@@ -624,7 +625,136 @@ class ProviderMembership(TimeStampedModel):
         ]
 
     def __str__(self):
-        return f"{self.trainer} owns {self.provider}"
+        return f"{self.trainer} is {self.get_role_display().lower()} of {self.provider}"
+
+
+# How long an invite stands before it lapses. Long enough that somebody who
+# checks their phone once a week still catches it, short enough that a number
+# typed wrongly today is not a live key to a workshop next year.
+INVITE_VALID_DAYS = 14
+
+
+class ProviderInvite(TimeStampedModel):
+    """An offer of a place on a workshop, addressed to a phone number.
+
+    It carries no code of its own. The number is the identity here as it is
+    everywhere else, so an invite simply waits until that number signs in the
+    ordinary way: the existing sign-in already proves the number, and a second
+    code to prove the same thing would only be one more thing to lose.
+
+    It must still be claimed deliberately. A mistyped number must not quietly
+    hand a stranger somebody's workshop, so the invite is shown and accepted,
+    lapses on its own, and can be withdrawn before it does. That property is
+    what lets the same row carry ownership as well as help.
+
+    Two kinds, and the second matters more than it looks.
+
+    A MANAGER offer comes from the workshop's own owner. It is the ordinary
+    case, so it stays the default.
+
+    An OWNER offer exists because a listing a field officer drafted has nobody
+    on it at all: it is live on the site and no one can correct a fee, answer
+    through the portal, or take it down. Staff could only fix that with
+    database access, because the back-office inline is read-only on purpose --
+    so that staff cannot hand one person's workshop to another. This keeps that
+    property rather than spending it. Staff do not create the ownership; they
+    offer it to a number, and the person it belongs to claims it by signing in,
+    the same way everybody else does. If the digits were wrong, nothing has
+    happened and the offer lapses.
+
+    Who made the offer is one of two fields rather than one nullable one. An
+    owner inviting a colleague and an officer handing over a whole workshop are
+    different acts with different accountability, and a single column meaning
+    either would have to be read alongside the history to tell them apart.
+    """
+
+    provider = models.ForeignKey(
+        Provider,
+        on_delete=models.CASCADE,
+        related_name="invites",
+    )
+    phone = PhoneNumberField(db_index=True)
+    role = models.CharField(
+        max_length=20,
+        choices=[
+            (ProviderMembership.Role.MANAGER, ProviderMembership.Role.MANAGER.label),
+            (ProviderMembership.Role.OWNER, ProviderMembership.Role.OWNER.label),
+        ],
+        default=ProviderMembership.Role.MANAGER,
+    )
+    # Set when the workshop's own owner invited a colleague.
+    invited_by = models.ForeignKey(
+        TrainerAccount,
+        on_delete=models.PROTECT,
+        related_name="invites_sent",
+        null=True,
+        blank=True,
+    )
+    # Set instead when a staff member offered a stranded listing to its owner.
+    # PROTECT, as on Suspension.raised_by: handing over a workshop is a
+    # decision that may have to be produced later, so the name must not vanish
+    # with the account.
+    offered_by_staff = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="listing_offers_made",
+        null=True,
+        blank=True,
+    )
+    expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            # One live offer per number per workshop. Inviting the same person
+            # twice is a double-click, not a second invitation, and two live
+            # rows would leave the second one dangling after the first is
+            # taken. Spent and withdrawn ones are left out so the same number
+            # can be invited again later.
+            models.UniqueConstraint(
+                fields=["provider", "phone"],
+                condition=models.Q(accepted_at__isnull=True, revoked_at__isnull=True),
+                name="one_live_invite_per_phone_and_provider",
+            ),
+            # Every offer has somebody behind it. An invitation that arrived
+            # from nobody is one a person cannot weigh up, and this is an offer
+            # of a whole workshop -- "who is asking" is the first thing to
+            # answer. Exactly one of the two, never both: an officer acting as
+            # an owner would be the read-only inline all over again.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(invited_by__isnull=False, offered_by_staff__isnull=True)
+                    | models.Q(invited_by__isnull=True, offered_by_staff__isnull=False)
+                ),
+                name="invite_has_exactly_one_sender",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.phone} invited to {self.provider}"
+
+    @property
+    def is_live(self):
+        """Still open: not taken, not withdrawn, not lapsed."""
+        return (
+            self.accepted_at is None
+            and self.revoked_at is None
+            and self.expires_at > timezone.now()
+        )
+
+    @property
+    def is_from_staff(self):
+        """Offered by the back office rather than by the workshop's owner."""
+        return self.offered_by_staff_id is not None
+
+    def save(self, *args, **kwargs):
+        if not self.expires_at:
+            self.expires_at = timezone.now() + timedelta(days=INVITE_VALID_DAYS)
+        super().save(*args, **kwargs)
 
 
 class ProviderPhotoQuerySet(models.QuerySet):
