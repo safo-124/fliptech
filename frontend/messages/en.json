@@ -3843,5 +3843,10 @@
     "notNow": "Not now",
     "ownToo": "This is not your own listing. Helping here is separate from having a workshop of your own, and you can still set one up from this number.",
     "failed": "That did not work. Try again."
+  },
+  "TrainerWorkspace": {
+    "label": "Which workshop",
+    "asManager": "You help here",
+    "managedOption": "{name} (helping)"
   }
 }

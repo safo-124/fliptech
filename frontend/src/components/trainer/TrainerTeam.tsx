@@ -47,8 +47,9 @@ export function TrainerTeam() {
       .then((data) => {
         if (live) setTeam(data);
       })
-      // A manager, or somebody mid-sign-up, gets a 404 here. Showing nothing
-      // is right: this card is not theirs.
+      // A manager is refused (403) and somebody mid-sign-up finds nothing
+      // (404). Showing no card at all is right either way: it is not theirs.
+      // The dashboard also hides it, so this is the second of two answers.
       .catch(() => undefined);
     return () => {
       live = false;

@@ -163,6 +163,7 @@ from providers.trainer_views import (
     TrainerProfileSubmitView,
     TrainerProfileView,
     TrainerSessionView,
+    TrainerWorkspaceView,
 )
 from providers.video_reports import VideoReportView
 from providers.views import (
@@ -338,6 +339,11 @@ urlpatterns = [
         "trainer/invitations/<int:invite_id>/accept/",
         TrainerInvitationAcceptView.as_view(),
         name="trainer-invitation-accept",
+    ),
+    path(
+        "trainer/workspace/",
+        TrainerWorkspaceView.as_view(),
+        name="trainer-workspace",
     ),
     path("trainer/logout/", TrainerLogoutView.as_view(), name="trainer-logout"),
     # Trainee accounts: phone sign-in, own enquiries and saved providers. Staff

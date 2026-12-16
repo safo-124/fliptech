@@ -145,15 +145,17 @@ def test_a_manager_cannot_invite_or_remove_anyone(owner, monkeypatch):
     login_trainer(client, monkeypatch, phone=COLLEAGUE)
     their_headers = authenticated_csrf(client)
 
-    # They own nothing, so every owner-only endpoint resolves no workshop.
-    assert client.get(reverse("trainer-team"), **their_headers).status_code == 404
+    # They now resolve the workshop -- that is the point of the resolver -- and
+    # are refused at the role instead. 403, not 404: there is no secret about
+    # whether this workshop exists, only about what they may do to it.
+    assert client.get(reverse("trainer-team"), **their_headers).status_code == 403
     invited = client.post(
         reverse("trainer-team-invites"),
         {"phone": "+233555667788"},
         content_type=JSON,
         **their_headers,
     )
-    assert invited.status_code == 404
+    assert invited.status_code == 403
     assert ProviderInvite.objects.filter(phone="+233555667788").count() == 0
 
 

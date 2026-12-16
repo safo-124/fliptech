@@ -174,9 +174,9 @@ class _TrainerCourses(APIView):
         return [IsAuthenticated(), IsActiveTrainer()]
 
     def provider(self, request, *, editing=False):
-        from .trainer_views import _account, _profile_for
+        from .trainer_views import _listing_for
 
-        provider = _profile_for(_account(request))
+        provider = _listing_for(request)
         if provider is None:
             raise NotFound(_("Create your workshop details first."))
         if editing and provider.status not in EDITABLE_STATUSES:

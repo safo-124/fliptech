@@ -20,7 +20,7 @@ from rest_framework.views import APIView
 
 from .models import Provider
 from .trainer_serializers import TrainerVideoInputSerializer, TrainerVideoSerializer
-from .trainer_views import IsActiveTrainer, _account, _profile_for
+from .trainer_views import IsActiveTrainer, _listing_for
 from .video_uploads import ChunkRefused, read_chunk, receive_chunk
 from .videos import (
     VideoRefused,
@@ -37,7 +37,7 @@ from .videos import (
 def _own_video(request, video_id):
     """Scoped to the trainer's own listing, so a guessed id from another one
     is a 404 rather than somebody else's upload."""
-    provider = _profile_for(_account(request))
+    provider = _listing_for(request)
     if provider is None:
         return None
     return provider.videos.filter(pk=video_id).first()
@@ -51,7 +51,7 @@ class TrainerVideosView(APIView):
 
     @extend_schema(responses={200: None})
     def get(self, request):
-        provider = _profile_for(_account(request))
+        provider = _listing_for(request)
         videos = provider.videos.all() if provider is not None else []
         return Response(
             {
@@ -91,7 +91,7 @@ class TrainerVideosView(APIView):
     @extend_schema(request=TrainerVideoInputSerializer, responses={201: TrainerVideoSerializer})
     def post(self, request):
         """Start an upload: say what is coming. The file follows in pieces."""
-        provider = _profile_for(_account(request))
+        provider = _listing_for(request)
         if provider is None:
             return Response(
                 {"detail": _("Create your workshop details before adding videos.")},

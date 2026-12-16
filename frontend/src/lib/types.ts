@@ -592,6 +592,30 @@ export type TrainerIdentity = {
 
 export type TrainerAccountStatus = "pending" | "confirmed" | "declined";
 
+/**
+ * One listing a trainer may act for, and the seat they hold on it.
+ *
+ * Normally there is exactly one. Two appear when somebody runs their own yard
+ * and helps at a relative's -- the model allows owning one workshop while
+ * managing others.
+ */
+export type TrainerWorkspace = {
+  id: number;
+  name: string;
+  role: TrainerSeat;
+};
+
+/**
+ * The seat somebody holds on a workshop: ProviderMembership.Role.
+ *
+ * Not TrainerRole above, which is what a person says they ARE on their own
+ * sign-up form -- owner, manager or lead trainer -- and carries no authority.
+ * This one does: the line between an owner and a manager is money and people.
+ * A manager keeps the workshop current but does not set the payout number,
+ * send the listing for review, or invite and remove colleagues.
+ */
+export type TrainerSeat = "owner" | "manager";
+
 export type TrainerSession =
   | { authenticated: false; profile: null; phone?: never }
   | {
@@ -605,6 +629,10 @@ export type TrainerSession =
       /** Whether an ID photo is on file. Here as well as on the profile,
        *  because the photo is taken on the first step, before a profile exists. */
       has_id_document?: boolean;
+      /** The seat held on `profile`, or null when on no listing yet. */
+      role: TrainerSeat | null;
+      /** Every listing this account may act for, the owned one first. */
+      workspaces: TrainerWorkspace[];
       profile: TrainerProfile | null;
     };
 

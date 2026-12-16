@@ -72,13 +72,17 @@ class _TrainerTeam(APIView):
     def owned(self, request):
         """The workshop this person owns, or a refusal.
 
-        Managers reach their workshop through the same dashboard but may not
-        touch its team, so this is the only resolver the writing endpoints use.
+        Resolved through the workspace and then checked for ownership, not by
+        an owner-only query. Both matter. A manager reaches their workshop
+        through the same dashboard but may not touch its team, so the role is
+        checked; and a trainer who owns a yard while helping at a friend's
+        must not be shown their own workshop's People list while the rest of
+        the screen is the friend's.
         """
-        from .trainer_views import _profile_for
+        from .trainer_views import _owned_listing_for
 
         account = self.account(request)
-        provider = _profile_for(account)
+        provider = _owned_listing_for(request)
         if provider is None:
             raise NotFound(_("Create your workshop details first."))
         return account, provider

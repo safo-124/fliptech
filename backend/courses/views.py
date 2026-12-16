@@ -40,7 +40,7 @@ from rest_framework.views import APIView
 from accounts.app_auth import payment_return
 from providers.learning import course_lessons, course_path, find_course
 from providers.serializers import video_sources
-from providers.trainer_views import IsActiveTrainer, _account, _profile_for
+from providers.trainer_views import IsActiveTrainer, _listing_for, _owned_listing_for
 from providers.video_hls import HLS_PREFIX, stream_url
 from trainees.access import own_trainee_account
 
@@ -66,7 +66,25 @@ logger = logging.getLogger(__name__)
 
 
 def _trainer_provider(request):
-    provider = _profile_for(_account(request))
+    """The listing this request is for, owned or managed.
+
+    A manager belongs here: what an online course costs and who has bought it
+    is the day-to-day a colleague was invited for, and the fees on a listing
+    were always the half that publishes immediately.
+    """
+    provider = _listing_for(request)
+    if provider is None:
+        raise NotFound(_("Create your workshop details first."))
+    return provider
+
+
+def _trainer_own_provider(request):
+    """The same, refused unless they own it.
+
+    Where the money lands is the line. A manager may price a course and read
+    what it earned; naming the bank account it is paid into is the owner's.
+    """
+    provider = _owned_listing_for(request)
     if provider is None:
         raise NotFound(_("Create your workshop details first."))
     return provider
@@ -183,7 +201,7 @@ class TrainerPayoutView(APIView):
 
     @extend_schema(request=None, responses={200: None})
     def put(self, request):
-        provider = _trainer_provider(request)
+        provider = _trainer_own_provider(request)
         bank_code = str(request.data.get("bank_code") or "").strip()
         account_number = "".join(
             ch for ch in str(request.data.get("account_number") or "") if ch.isdigit()

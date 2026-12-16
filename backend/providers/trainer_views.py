@@ -10,7 +10,7 @@ from django_ratelimit.core import is_ratelimited
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -40,6 +40,7 @@ from .trainer_profiles import (
     submission_blockers,
 )
 from .trainer_serializers import TrainerOTPVerifySerializer, TrainerProfileInputSerializer
+from .workspace import choose_workspace, current_workspace, pick_workspace, workspaces_for
 
 
 class IsActiveTrainer(BasePermission):
@@ -65,10 +66,48 @@ def _account(request):
 
 
 def _profile_for(account):
+    """The listing this account OWNS, by account alone.
+
+    For the two things that are the account's own rather than the workshop's:
+    registering or editing your own listing, and the payout and seller records
+    that hang off it. Everything else inside a request resolves through the
+    workspace below, so that a trainer who owns one workshop while managing
+    another acts on the one they are actually looking at.
+    """
     try:
         return get_owned_profile(account)
     except TrainerProfileConflict as exc:
         raise PermissionDenied(str(exc)) from exc
+
+
+def _listing_for(request):
+    """The listing this request is acting for: owned or managed.
+
+    The day-to-day half. Enquiries, courses, photographs, videos, replies to
+    reviews and "these fees are still right" are what a colleague was invited
+    to do, so they resolve here. The owner-only half is below.
+    """
+    space = current_workspace(request, _account(request))
+    return space.provider if space else None
+
+
+def _owned_listing_for(request):
+    """The same listing, refused unless this account owns it.
+
+    Not _profile_for. Resolving the workspace first and then checking the
+    role is what keeps the two halves pointing at the same workshop: a trainer
+    who owns a yard and manages a friend's would otherwise submit their own
+    listing for review while looking at the friend's.
+
+    None when the account is on no listing at all, which is a trainer who has
+    not registered yet rather than a refusal -- that is the sign-up wizard.
+    """
+    space = current_workspace(request, _account(request))
+    if space is None:
+        return None
+    if not space.is_owner:
+        raise PermissionDenied(_("Only the owner of this workshop can do that."))
+    return space.provider
 
 
 def _session_payload(request):
@@ -80,7 +119,9 @@ def _session_payload(request):
         return {"authenticated": False, "profile": None}
     if not account.is_active:
         return {"authenticated": False, "profile": None}
-    provider = _profile_for(account)
+    spaces = workspaces_for(account)
+    space = pick_workspace(request, spaces)
+    provider = space.provider if space else None
     return {
         "authenticated": True,
         "phone": str(account.phone),
@@ -92,6 +133,17 @@ def _session_payload(request):
         # Here as well as in the profile, because the ID photo is taken on the
         # first step, before there is a profile to carry it.
         "has_id_document": has_id_on_file(account, provider),
+        # Which seat this trainer holds on the listing below: "owner",
+        # "manager", or null when they are on no listing yet. The frontend
+        # uses it to stop offering what a manager cannot do; the server
+        # refuses either way.
+        "role": space.role if space else None,
+        # Every listing this account may act for. One entry is the ordinary
+        # case and the frontend shows no switcher for it. Two appear when
+        # somebody runs their own yard and helps at a friend's.
+        "workspaces": [
+            {"id": s.provider.pk, "name": s.provider.name, "role": s.role} for s in spaces
+        ],
         "profile": serialize_profile(provider, account),
     }
 
@@ -219,29 +271,47 @@ class TrainerProfileView(APIView):
     @extend_schema(responses={200: None})
     def get(self, request):
         account = _account(request)
-        provider = _profile_for(account)
+        space = pick_workspace(request, workspaces_for(account))
+        provider = space.provider if space else None
+        # The checklist, the three ticks and the send button are the owner's
+        # claim on this workshop: their full name, their ID card, their
+        # declaration that the details are right. Computed for a manager they
+        # would ask the wrong person for a document and call a finished
+        # listing unfinished. Null says "not yours to send", which is what the
+        # submit endpoint will say too.
+        owns = space is not None and space.is_owner
         return Response(
             {
                 "profile": serialize_profile(provider, account),
+                "role": space.role if space else None,
                 # Empty list means ready to send. Returned on every read so the
                 # wizard shows a live checklist rather than discovering what is
                 # missing only when a submit is refused.
-                "blockers": submission_blockers(provider, account) if provider else None,
+                "blockers": submission_blockers(provider, account) if owns else None,
                 # The same list without the three ticks, and which ticks are
                 # still to give: the review step shows these two so a line
                 # goes away the moment its box is ticked.
                 "blockers_without_declarations": (
-                    submission_blockers(provider, account, declarations=False) if provider else None
+                    submission_blockers(provider, account, declarations=False) if owns else None
                 ),
-                "declarations_needed": (
-                    missing_declarations(provider, account) if provider else None
-                ),
+                "declarations_needed": (missing_declarations(provider, account) if owns else None),
             }
         )
 
     @extend_schema(request=TrainerProfileInputSerializer, responses={200: None})
     def put(self, request):
         account = _account(request)
+        # Deliberately account-scoped rather than workspace-scoped, and the
+        # only write in the trainer API that is. save_owned_profile resolves
+        # this account's own listing for itself and creates one when there is
+        # none, so this is both "edit my workshop" and "register a workshop",
+        # and a manager is entitled to the second -- somebody who helps at a
+        # relative's yard may open their own. It can never reach the listing
+        # they merely manage: the owner-only query is inside the save.
+        #
+        # What that leaves is a dual-role trainer who could save their own
+        # listing while looking at the other one. The role in the GET payload
+        # is what stops the form being offered; see the frontend dashboard.
         # The intake date the profile already carries is passed to the
         # serializer so re-saving an unchanged one is allowed. Otherwise a
         # trainer returned for changes in May cannot save anything at all until
@@ -281,7 +351,7 @@ class TrainerProfileSubmitView(APIView):
     @extend_schema(request=None, responses={200: None})
     def post(self, request):
         account = _account(request)
-        provider = _profile_for(account)
+        provider = _owned_listing_for(request)
         if provider is None:
             # There is no object identifier in the public contract, and the
             # generic response reveals nothing about another trainer's record.
@@ -299,7 +369,7 @@ class TrainerProfileSubmitView(APIView):
             submit_provider(provider, actor=request.user)
         except ProviderTransitionError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
-        return Response({"profile": serialize_profile(_profile_for(account), account)})
+        return Response({"profile": serialize_profile(_owned_listing_for(request), account)})
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -317,7 +387,10 @@ class TrainerConfirmListingView(APIView):
     @extend_schema(request=None, responses={200: None})
     def post(self, request):
         account = _account(request)
-        provider = _profile_for(account)
+        # A manager too: keeping the fees and dates current is the
+        # day-to-day work a colleague was invited for, and the alternative is
+        # the drift Section 09 exists to stop.
+        provider = _listing_for(request)
         if provider is None:
             raise NotFound(_("No trainer profile exists."))
 
@@ -326,7 +399,33 @@ class TrainerConfirmListingView(APIView):
         except TrainerProfileConflict as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
 
-        return Response({"profile": serialize_profile(_profile_for(account), account)})
+        return Response({"profile": serialize_profile(_listing_for(request), account)})
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class TrainerWorkspaceView(APIView):
+    """Which of this trainer's listings they are working on.
+
+    Of use only to somebody on more than one -- a trainer who runs their own
+    yard and helps at a friend's. The choice lives in the session, so it
+    survives a page reload and dies with the sign-out.
+    """
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated, IsActiveTrainer]
+
+    @extend_schema(request=None, responses={200: None})
+    def post(self, request):
+        account = _account(request)
+        try:
+            provider_id = int(request.data.get("provider"))
+        except (TypeError, ValueError):
+            raise ValidationError({"provider": _("Send the id of a listing you are on.")}) from None
+        if choose_workspace(request, account, provider_id) is None:
+            # Not found rather than refused. An id this account is not on
+            # should not be told apart from one that does not exist.
+            raise NotFound(_("No such listing."))
+        return Response(_session_payload(request))
 
 
 @method_decorator(csrf_protect, name="dispatch")

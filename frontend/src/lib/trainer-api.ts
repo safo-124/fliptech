@@ -336,6 +336,20 @@ export async function getTrainerReferenceData() {
  * and a 404 if they do not, which is why the People card is only rendered for
  * an owner.
  */
+/**
+ * Say which of this trainer's listings they are working on.
+ *
+ * Only ever called by somebody on more than one. The server treats the id as a
+ * preference and not a permission: it checks the membership again, and an id
+ * this account is not on comes back as not found.
+ */
+export function chooseWorkspace(providerId: number) {
+  return trainerFetch<TrainerSession>("/api/trainer/workspace/", {
+    method: "POST",
+    body: JSON.stringify({provider: providerId}),
+  });
+}
+
 export function getTrainerTeam() {
   return trainerFetch<TrainerTeam>("/api/trainer/team/");
 }
