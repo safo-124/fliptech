@@ -43,7 +43,7 @@ from providers.learning import (
     course_lessons,
     find_course,
 )
-from providers.models import ProviderVideo
+from providers.models import ProviderMembership, ProviderVideo
 from trainees.access import own_trainee_account
 
 from .access import course_of, gate_for
@@ -683,7 +683,9 @@ def question_payload(question):
 def trainer_phones(provider):
     phones = [
         str(membership.trainer.phone)
-        for membership in provider.trainer_memberships.select_related("trainer")
+        for membership in provider.trainer_memberships.filter(
+            role__in=ProviderMembership.RUNS_LISTING
+        ).select_related("trainer")
         if membership.trainer.is_active
     ]
     if not phones and (provider.owner_phone or provider.contact_phone):

@@ -18,6 +18,11 @@ import type {
   TrainerProfile,
   TrainerSession,
   TrainerTeam,
+  TeamMember,
+  SchoolCourse,
+  SchoolOverview,
+  Teaching,
+  TrainerCard,
   TrainerVideo,
   TrainerVideoList,
   TeamInvite,
@@ -386,11 +391,65 @@ export function getTrainerTeam() {
  * in this product and the ordinary sign-in already proves it, so the invitation
  * simply waits for that number to sign in. It lapses on its own.
  */
-export function inviteColleague(phone: string) {
+export function inviteColleague(phone: string, role: "manager" | "trainer" = "manager") {
   return trainerFetch<TeamInvite>("/api/trainer/team/invites/", {
     method: "POST",
-    body: JSON.stringify({phone}),
+    body: JSON.stringify({phone, role}),
   });
+}
+
+/** At a school: show or hide somebody's trainer card on its courses. */
+export function setMemberCardShown(membershipId: number, shown: boolean) {
+  return trainerFetch<TeamMember>(`/api/trainer/team/members/${membershipId}/`, {
+    method: "PATCH",
+    body: JSON.stringify({show_on_courses: shown}),
+  });
+}
+
+/** The head's and the office's whole-school view. */
+export function getSchoolOverview() {
+  return trainerFetch<SchoolOverview>("/api/trainer/school/");
+}
+
+/** The courses this person teaches at the school, and who asked about them. */
+export function getTeaching() {
+  return trainerFetch<Teaching>("/api/trainer/teaching/");
+}
+
+export function setTeachingEnquiryReplied(referenceCode: string, replied: boolean) {
+  return trainerFetch<{reference_code: string; replied: boolean}>(
+    `/api/trainer/teaching/enquiries/${encodeURIComponent(referenceCode)}/replied/`,
+    {method: "POST", body: JSON.stringify({replied})},
+  );
+}
+
+/** Who teaches a course. Membership ids from the school's staff list. */
+export function setCourseTrainers(courseId: number, membershipIds: number[]) {
+  return trainerFetch<{id: number; trainers: SchoolCourse["trainers"]}>(
+    `/api/trainer/courses/${courseId}/trainers/`,
+    {method: "PUT", body: JSON.stringify({membership_ids: membershipIds})},
+  );
+}
+
+export function getTrainerCard() {
+  return trainerFetch<TrainerCard>("/api/trainer/card/");
+}
+
+export function saveTrainerCard(card: {full_name?: string; bio?: string}) {
+  return trainerFetch<TrainerCard>("/api/trainer/card/", {
+    method: "PUT",
+    body: JSON.stringify(card),
+  });
+}
+
+export function uploadTrainerCardPhoto(file: File) {
+  const form = new FormData();
+  form.append("photo", file);
+  return trainerFetch<TrainerCard>("/api/trainer/card/photo/", {method: "POST", body: form});
+}
+
+export function deleteTrainerCardPhoto() {
+  return trainerFetch<TrainerCard>("/api/trainer/card/photo/", {method: "DELETE"});
 }
 
 export function withdrawInvite(inviteId: number) {

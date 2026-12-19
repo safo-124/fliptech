@@ -27,6 +27,8 @@ from catalog.listed import listed_course_q
 from catalog.models import Programme
 from core.sms import send_sms
 
+from .models import ProviderMembership
+
 logger = logging.getLogger(__name__)
 
 
@@ -49,7 +51,9 @@ def due(today=None):
 def _phones(provider):
     return [
         str(membership.trainer.phone)
-        for membership in provider.trainer_memberships.select_related("trainer")
+        for membership in provider.trainer_memberships.filter(
+            role__in=ProviderMembership.RUNS_LISTING
+        ).select_related("trainer")
         if membership.trainer.is_active and membership.trainer.phone
     ]
 

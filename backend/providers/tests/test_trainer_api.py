@@ -291,6 +291,8 @@ def test_trainer_login_rotates_to_httponly_revocable_session(csrf_client, monkey
         # must still get a session: this is what somebody signing in to accept
         # an invitation sees first.
         "role": None,
+        "role_label": None,
+        "is_institution": False,
         "workspaces": [],
         "profile": None,
     }

@@ -110,6 +110,7 @@ export const TRAINER_CLIENT_NAMESPACES = [
   "TrainerTeam",
   "TrainerWorkspace",
   "TrainerInvitations",
+  "SchoolDashboard",
   "Chat",
   "LocationPicker",
   "DashboardNav",

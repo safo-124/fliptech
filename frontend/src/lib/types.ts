@@ -110,6 +110,10 @@ export type Programme = {
   weekly_schedule: string;
   capacity: number | null;
   intakes: Intake[];
+  /** A school's grouping ("Fashion"), or empty. */
+  department?: string;
+  /** Who teaches it at a school: the cards the school has not hidden. */
+  trainers?: Array<{name: string; bio: string; photo_url: string | null}>;
 };
 
 export type Verification = {
@@ -652,7 +656,7 @@ export type TrainerWorkspace = {
  * A manager keeps the workshop current but does not set the payout number,
  * send the listing for review, or invite and remove colleagues.
  */
-export type TrainerSeat = "owner" | "manager";
+export type TrainerSeat = "owner" | "manager" | "trainer";
 
 export type TrainerSession =
   | { authenticated: false; profile: null; phone?: never }
@@ -669,6 +673,11 @@ export type TrainerSession =
       has_id_document?: boolean;
       /** The seat held on `profile`, or null when on no listing yet. */
       role: TrainerSeat | null;
+      /** The seat in words: "Head of school", "Administrator" or "Trainer" at
+       *  a school; "Owner" or "Manager" at a workshop. */
+      role_label?: string | null;
+      /** A school's listing opens the school dashboard, not the workshop one. */
+      is_institution?: boolean;
       /** Every listing this account may act for, the owned one first. */
       workspaces: TrainerWorkspace[];
       profile: TrainerProfile | null;
@@ -1264,9 +1273,11 @@ export type TeamMember = {
   id: number;
   name: string;
   phone: string;
-  role: "owner" | "manager";
+  role: TrainerSeat;
   role_label: string;
   is_owner: boolean;
+  /** At a school: whether their trainer card shows on its courses. */
+  show_on_courses?: boolean;
   joined_on: string;
 };
 
@@ -1275,6 +1286,7 @@ export type TeamInvite = {
   id: number;
   phone: string;
   role: string;
+  role_label?: string;
   invited_by: string;
   sent_on: string;
   expires_on: string;
@@ -1282,6 +1294,7 @@ export type TeamInvite = {
 
 export type TrainerTeam = {
   workshop: string;
+  is_institution?: boolean;
   members: TeamMember[];
   invites: TeamInvite[];
 };
@@ -1305,4 +1318,121 @@ export type WaitingInvitation = {
   is_ownership: boolean;
   from_staff: boolean;
   expires_on: string;
+};
+
+/* ---------------------------------------------------------------------------
+ * The school dashboard (backend/providers/school.py).
+ * ------------------------------------------------------------------------- */
+
+/** A trainer's public card: shown on the courses they teach at a school. */
+export type TrainerCard = {
+  name: string;
+  bio: string;
+  photo_url: string | null;
+  /** False for a head of school: their name is the one on their ID. */
+  name_editable?: boolean;
+};
+
+export type SchoolCourse = {
+  id: number;
+  title: string;
+  department: string;
+  trade: string;
+  is_active: boolean;
+  fee: string;
+  duration_weeks: number;
+  next_start: string | null;
+  places_remaining: number | null;
+  places_offered: number | null;
+  enquiries_recent: number;
+  trainers: Array<{membership_id: number; name: string}>;
+};
+
+export type SchoolDepartment = {
+  /** Empty for the courses the school has not grouped. */
+  name: string;
+  courses: SchoolCourse[];
+};
+
+export type SchoolStaffMember = {
+  id: number;
+  name: string;
+  phone: string;
+  role: TrainerSeat;
+  role_label: string;
+  is_owner: boolean;
+  course_count: number;
+  show_on_courses: boolean;
+  has_card: boolean;
+  joined_on: string;
+};
+
+/** Something that needs somebody today. Worded by the dashboard. */
+export type SchoolAttention =
+  | {code: "document_rejected"; label: string; note: string}
+  | {code: "no_documents"}
+  | {code: "documents_pending"}
+  | {code: "enquiries_waiting"; count: number}
+  | {code: "courses_without_trainer"; count: number}
+  | {code: "courses_without_date"; count: number}
+  | {code: "listing_not_live"; status: string; status_label: string};
+
+export type SchoolDocument = {
+  id: number;
+  kind: BusinessDocumentKind;
+  kind_label: string;
+  number: string;
+  status: "pending" | "accepted" | "rejected";
+  status_label: string;
+  review_note: string;
+  uploaded_on: string;
+};
+
+export type SchoolOverview = {
+  school: {
+    id: number;
+    name: string;
+    institution_kind: string;
+    institution_kind_label: string;
+    status: string;
+    status_label: string;
+    public_path: string | null;
+    area: string;
+  };
+  role: TrainerSeat;
+  role_label: string;
+  /** Only the head adds or removes administrators. */
+  can_manage_admins: boolean;
+  figures: {
+    period_days: number;
+    enquiries: number;
+    waiting_reply: number;
+    courses_live: number;
+    courses_total: number;
+    places_left: number;
+    trainers: number;
+    staff: number;
+  };
+  attention: SchoolAttention[];
+  departments: SchoolDepartment[];
+  staff: SchoolStaffMember[];
+  invites: Array<{
+    id: number;
+    phone: string;
+    role: TrainerSeat;
+    role_label: string;
+    sent_on: string;
+    expires_on: string;
+  }>;
+  documents: SchoolDocument[];
+};
+
+/** A trainer's own courses at a school and who asked about them. */
+export type Teaching = {
+  school: {id: number; name: string; public_path: string | null};
+  role: TrainerSeat;
+  role_label: string;
+  courses: SchoolCourse[];
+  enquiries: TrainerEnquiry[];
+  card: TrainerCard;
 };

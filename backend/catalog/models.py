@@ -191,6 +191,14 @@ class Programme(TimeStampedModel):
     # A school's own grouping ("Fashion", "Engineering"), shown on its page.
     # Empty for a workshop that teaches one trade, which is most of them.
     department = models.CharField(max_length=80, blank=True)
+    # Who teaches it, at a school. Through the membership rather than the
+    # account, so taking somebody off the school takes them off its courses
+    # too, with nothing left pointing at a person who has gone.
+    taught_by = models.ManyToManyField(
+        "providers.ProviderMembership",
+        blank=True,
+        related_name="taught_programmes",
+    )
 
     # Cedis. A listing with no fee shown is what makes a trainee give up
     # (Section 03), so this is required rather than nullable.

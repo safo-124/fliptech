@@ -330,7 +330,13 @@ def business_phones(conversation):
     which the staff queue picks up at once (providers/owner_messages.py)."""
     if conversation.seller_id:
         return [conversation.seller.phone] if conversation.seller.is_active else []
-    memberships = conversation.provider.trainer_memberships.select_related("trainer")
+    from providers.models import ProviderMembership
+
+    # Not a school's trainers: a chat is with the school, and its office
+    # answers it.
+    memberships = conversation.provider.trainer_memberships.filter(
+        role__in=ProviderMembership.RUNS_LISTING
+    ).select_related("trainer")
     return [m.trainer.phone for m in memberships if m.trainer.is_active]
 
 
@@ -742,7 +748,14 @@ def _business_q(user):
     if _active_seller(user) is not None:
         q |= Q(seller__user=user)
     if _active_trainer(user) is not None:
-        q |= Q(provider__trainer_memberships__trainer__user=user)
+        from providers.models import ProviderMembership
+
+        # One Q, so both conditions hold on the same membership row: a
+        # school's trainer does not read the school's chats.
+        q |= Q(
+            provider__trainer_memberships__trainer__user=user,
+            provider__trainer_memberships__role__in=ProviderMembership.RUNS_LISTING,
+        )
     return q
 
 
@@ -860,9 +873,12 @@ class UnreadView(APIView):
             shop = Conversation.objects.filter(seller__user=user)
             roles.append({"role": "selling", **_waiting_counts(shop, BUSINESS)})
         if _active_trainer(user) is not None:
+            from providers.models import ProviderMembership
+
             workshop = Conversation.objects.filter(
                 pk__in=Conversation.objects.filter(
-                    provider__trainer_memberships__trainer__user=user
+                    provider__trainer_memberships__trainer__user=user,
+                    provider__trainer_memberships__role__in=ProviderMembership.RUNS_LISTING,
                 ).values("pk")
             )
             roles.append({"role": "teaching", **_waiting_counts(workshop, BUSINESS)})

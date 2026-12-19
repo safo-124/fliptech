@@ -121,7 +121,7 @@ from marketplace.views import (
     StartSellingView,
     TrainerShopsView,
 )
-from providers import centre_reviews, trainer_courses
+from providers import centre_reviews, school_views, trainer_courses
 from providers.complaint_views import ComplaintCreateView
 from providers.dashboard import ProviderDashboardView, ProviderEnquiryListView
 from providers.learning import CourseDetailView, CourseListView, CourseSponsoredView
@@ -327,6 +327,24 @@ urlpatterns = [
     # Who is on a workshop. The first four are owner-only: the line between an
     # owner and a manager is money and people. The last two are for anybody
     # with an account, listing or not, since an invited colleague has none.
+    path("trainer/school/", school_views.SchoolOverviewView.as_view(), name="trainer-school"),
+    path("trainer/teaching/", school_views.TeachingView.as_view(), name="trainer-teaching"),
+    path(
+        "trainer/teaching/enquiries/<str:reference_code>/replied/",
+        school_views.TeachingEnquiryRepliedView.as_view(),
+        name="trainer-teaching-enquiry-replied",
+    ),
+    path(
+        "trainer/courses/<int:pk>/trainers/",
+        school_views.CourseTrainersView.as_view(),
+        name="trainer-course-trainers",
+    ),
+    path("trainer/card/", school_views.TrainerCardView.as_view(), name="trainer-card"),
+    path(
+        "trainer/card/photo/",
+        school_views.TrainerCardPhotoView.as_view(),
+        name="trainer-card-photo",
+    ),
     path("trainer/team/", TrainerTeamView.as_view(), name="trainer-team"),
     path(
         "trainer/team/invites/",

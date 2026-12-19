@@ -24,6 +24,7 @@ import {useTranslations} from "next-intl";
 import {Fragment, useEffect, useState} from "react";
 
 import {DashboardBottomBar, DashboardSidebar} from "@/components/dashboard/DashboardNav";
+import {SchoolDashboard, SchoolPageHeader} from "@/components/school/SchoolDashboard";
 import {TrainerAccount} from "@/components/trainer/TrainerAccount";
 import {TrainerAccountNotice} from "@/components/trainer/TrainerAccountNotice";
 import {InboxList} from "@/components/account/Inbox";
@@ -361,7 +362,19 @@ function PerformancePanel({
   );
 }
 
-export function TrainerDashboard() {
+export function TrainerDashboard({header}: {header?: React.ReactNode} = {}) {
+  // The page's own heading shows until the session says this is a school,
+  // which brings its own (SchoolPageHeader).
+  const [isSchool, setIsSchool] = useState(false);
+  return (
+    <>
+      {isSchool ? null : header}
+      <TrainerDashboardBody onSchool={setIsSchool} />
+    </>
+  );
+}
+
+function TrainerDashboardBody({onSchool}: {onSchool: (school: boolean) => void}) {
   const t = useTranslations("TrainerDashboard");
   const tStatus = useTranslations("ListingStatus");
   const tabs = useTrainerTabs();
@@ -400,7 +413,10 @@ export function TrainerDashboard() {
     let active = true;
     getTrainerSession()
       .then((next) => {
-        if (active) setSession(next);
+        if (active) {
+          setSession(next);
+          onSchool(Boolean(next.authenticated && next.is_institution && next.profile));
+        }
         // Only a listing that exists has numbers. A failure here is not worth
         // an error banner over the whole page: the status card above is still
         // useful, and the figures are the part that can be missing.
@@ -434,7 +450,7 @@ export function TrainerDashboard() {
     return () => {
       active = false;
     };
-  }, [t]);
+  }, [t, onSchool]);
 
   async function markReplied(referenceCode: string, replied: boolean) {
     const saved = await setTrainerEnquiryReplied(referenceCode, replied);
@@ -518,6 +534,24 @@ export function TrainerDashboard() {
       <TrainerAccountNotice session={session} />
       <TrainerInvitations onAccepted={() => window.location.reload()} />
       <EmptyState title={t("createTitle")} description={t("createBody")} action={t("startProfile")} />
+      </>
+    );
+  }
+
+  // A school opens its own dashboard: a head, an office and trainers, each to
+  // their own job. The workshop dashboard below stays the individual's.
+  if (session.is_institution) {
+    return (
+      <>
+        <SchoolPageHeader trainer={session.role === "trainer"} />
+        <TrainerAccountNotice session={session} />
+        <TrainerInvitations onAccepted={() => window.location.reload()} />
+        <SchoolDashboard
+          session={session}
+          onSession={(next) => setSession(next)}
+          onSignOut={signOut}
+          busy={busy}
+        />
       </>
     );
   }

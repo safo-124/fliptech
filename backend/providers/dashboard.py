@@ -128,7 +128,7 @@ def dashboard_payload(provider, *, period_days=30):
     }
 
 
-def enquiry_payload(provider, *, limit=100):
+def enquiry_payload(provider, *, limit=100, programme_ids=None):
     """The enquiries themselves, so the numbers above can be acted on.
 
     An enquiry made since chat opened a conversation (marketplace/chat.py):
@@ -139,8 +139,12 @@ def enquiry_payload(provider, *, limit=100):
     from marketplace.models import Message
 
     first_chat = Message.objects.filter(enquiry=OuterRef("pk")).order_by("pk")
+    scope = Enquiry.objects.filter(provider=provider)
+    if programme_ids is not None:
+        # A school's trainer: the courses they teach, and only those.
+        scope = scope.filter(programme_id__in=programme_ids)
     enquiries = (
-        Enquiry.objects.filter(provider=provider)
+        scope
         # provider as well as programme: the reply link names the workshop, and
         # without this that is one extra query per enquiry on a page that shows
         # a hundred of them.
