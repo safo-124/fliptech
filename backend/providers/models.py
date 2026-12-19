@@ -112,7 +112,11 @@ class ProviderQuerySet(models.QuerySet):
                 "programmes",
                 queryset=Programme.objects.filter(is_active=True, trade__is_active=True)
                 .select_related("trade")
-                .prefetch_related(Prefetch("intakes", queryset=public_intakes)),
+                .prefetch_related(
+                    Prefetch("intakes", queryset=public_intakes),
+                    # The trainer cards on a school's course (providers.school).
+                    "taught_by__trainer",
+                ),
             ),
         )
 
@@ -542,6 +546,12 @@ class TrainerAccount(TimeStampedModel):
     # signing up a school, and stored as the moment it was said.
     authority_declared_at = models.DateTimeField(null=True, blank=True)
 
+    # The trainer card: shown on the public page of a course this person is
+    # named on at a school, unless the school hides it. Both optional. Public
+    # storage, unlike the ID photo above, because it is meant to be seen.
+    photo = models.ImageField(upload_to="trainers/%Y/%m/", blank=True)
+    bio = models.CharField(max_length=300, blank=True)
+
     approval_status = models.CharField(
         max_length=20,
         choices=Approval.choices,
@@ -682,6 +692,16 @@ class ProviderMembership(TimeStampedModel):
         # inviting or removing people, not taking the listing down: the line
         # is money and people. See the roles table in the design.
         MANAGER = "manager", "Manager"
+        # A school's teaching staff. They see the courses they are named on
+        # and the people who asked about those courses -- nothing else of the
+        # school's: not its other courses, its papers, its team or its money.
+        # Offered only on an institution's listing. The school vouches for
+        # them, so there is no ID check of their own.
+        TRAINER = "trainer", "Trainer"
+
+    # The seats that run the listing as a whole: its chats, its notices, its
+    # other courses. A school's trainer is not one of them.
+    RUNS_LISTING = (Role.OWNER, Role.MANAGER)
 
     trainer = models.ForeignKey(
         TrainerAccount,
@@ -694,6 +714,10 @@ class ProviderMembership(TimeStampedModel):
         related_name="trainer_memberships",
     )
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.OWNER)
+    # Whether this person's trainer card shows on the public pages of the
+    # courses they teach. The person writes the card; the school decides
+    # whether it is shown under the school's name.
+    show_on_courses = models.BooleanField(default=True)
 
     class Meta:
         constraints = [
@@ -771,6 +795,7 @@ class ProviderInvite(TimeStampedModel):
         max_length=20,
         choices=[
             (ProviderMembership.Role.MANAGER, ProviderMembership.Role.MANAGER.label),
+            (ProviderMembership.Role.TRAINER, ProviderMembership.Role.TRAINER.label),
             (ProviderMembership.Role.OWNER, ProviderMembership.Role.OWNER.label),
         ],
         default=ProviderMembership.Role.MANAGER,

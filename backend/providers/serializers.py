@@ -136,6 +136,7 @@ class ProgrammeSerializer(serializers.ModelSerializer):
     trade_slug = serializers.CharField(source="trade.slug", read_only=True)
     trade_colour = serializers.CharField(source="trade.colour", read_only=True)
     intakes = serializers.SerializerMethodField()
+    trainers = serializers.SerializerMethodField()
 
     def get_trade(self, obj) -> str:
         # "Other" says nothing; the trainer's own words for it do.
@@ -169,7 +170,16 @@ class ProgrammeSerializer(serializers.ModelSerializer):
             "weekly_schedule",
             "capacity",
             "intakes",
+            # A school's grouping, and who teaches the course.
+            "department",
+            "trainers",
         ]
+
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_trainers(self, obj):
+        from .school import public_trainers
+
+        return public_trainers(obj, request=self.context.get("request"))
 
     @extend_schema_field(IntakeSerializer(many=True))
     def get_intakes(self, obj):
@@ -589,7 +599,7 @@ class ProviderDetailSerializer(ProviderListSerializer):
         # The workshop is the one being shown, so only the course and its
         # trade decide here; the same rule as catalog/listed.py.
         active = [p for p in obj.programmes.all() if p.is_active and p.trade.is_active]
-        return ProgrammeSerializer(active, many=True).data
+        return ProgrammeSerializer(active, many=True, context=self.context).data
 
     @extend_schema_field(GovernmentStatusSerializer(allow_null=True))
     def get_government_status_detail(self, obj):

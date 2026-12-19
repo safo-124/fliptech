@@ -38,10 +38,14 @@ export function TrainerEnquiries({
   enquiries,
   loading,
   onToggleReplied,
+  chatLinks = true,
 }: {
   enquiries: TrainerEnquiry[];
   loading: boolean;
   onToggleReplied: (referenceCode: string, replied: boolean) => Promise<void>;
+  /** False for a school's trainer: the school's chats are the office's, and
+   *  the link would open a chat they cannot read. */
+  chatLinks?: boolean;
 }) {
   const t = useTranslations("TrainerEnquiries");
   const [filter, setFilter] = useState<Filter>("all");
@@ -215,7 +219,11 @@ export function TrainerEnquiries({
                     )}
                   </p>
                   <div className="flex flex-col gap-2 sm:flex-row">
-                    {enquiry.conversation_id ? (
+                    {enquiry.conversation_id && !chatLinks ? (
+                      <p className="flex-1 self-center text-xs leading-5 text-[var(--color-muted-foreground)]">
+                        {t("officeReplies")}
+                      </p>
+                    ) : enquiry.conversation_id ? (
                       // Replying in the chat marks the enquiry replied by
                       // itself, at the time of the first answer.
                       <Button asChild variant="brand" className="flex-1">

@@ -923,7 +923,8 @@
     "onlineCoursesTitle": "Online courses",
     "onlineCourseLessons": "{count, plural, one {# lesson} other {# lessons}}",
     "onlineCourseFree": "Free",
-    "videoWatch": "Watch in the course"
+    "videoWatch": "Watch in the course",
+    "taughtBy": "Taught by"
   },
   "SaveProviderButton": {
     "save": "Save",
@@ -1917,7 +1918,8 @@
     "markReplied": "Mark as replied",
     "saveFailed": "Could not save that. Check your connection and try again.",
     "replyInChat": "Reply in the chat",
-    "numberHidden": "Their number stays hidden unless they share it in the chat."
+    "numberHidden": "Their number stays hidden unless they share it in the chat.",
+    "officeReplies": "The school office answers this one in the chat. Tell them anything they should know."
   },
   "TrainerAccount": {
     "approval": {
@@ -3920,5 +3922,164 @@
     "asManager": "You help here",
     "managedOption": "{name} (helping)",
     "registerYourOwn": "Set up your own workshop"
+  },
+  "SchoolDashboard": {
+    "pageBadge": "School workspace",
+    "pageHeading": "Your school dashboard",
+    "pageLead": "Your courses and departments, the people who asked, your staff and your registration papers, in one place.",
+    "pageHeadingTrainer": "Your teaching",
+    "pageLeadTrainer": "The courses you teach at your school, and the people who asked about them.",
+    "loading": "Loading your school…",
+    "loadFailed": "Your school could not be loaded. Check your connection and try again.",
+    "tryAgain": "Try again",
+    "tabs": {
+      "overview": {
+        "label": "Overview",
+        "short": "Home"
+      },
+      "courses": {
+        "label": "Courses & departments",
+        "short": "Courses"
+      },
+      "enquiries": {
+        "label": "Enquiries",
+        "short": "Enquiries"
+      },
+      "staff": {
+        "label": "Staff & trainers",
+        "short": "Staff"
+      },
+      "papers": {
+        "label": "Registration papers",
+        "short": "Papers"
+      },
+      "videos": {
+        "label": "Videos & online courses",
+        "short": "Videos"
+      },
+      "account": {
+        "label": "School settings",
+        "short": "Settings"
+      },
+      "teaching": {
+        "label": "Your courses",
+        "short": "Courses"
+      },
+      "card": {
+        "label": "Your trainer card",
+        "short": "Card"
+      }
+    },
+    "youAre": "You are signed in as {role}",
+    "viewPublicPage": "View the school's page",
+    "editSchool": "Edit school details",
+    "figures": {
+      "enquiries": "Enquiries",
+      "enquiriesNote": "In the last {days} days. {waiting, plural, =0 {All answered.} one {# waiting for a reply.} other {# waiting for a reply.}}",
+      "courses": "Courses live",
+      "coursesNote": "{total, plural, one {# course in all} other {# courses in all}}, paused ones included.",
+      "places": "Places left",
+      "placesNote": "In the next intake of each live course.",
+      "staff": "Trainers",
+      "staffNote": "{staff, plural, one {# person on the team} other {# people on the team}}."
+    },
+    "attention": {
+      "heading": "Needs attention",
+      "allClear": "Nothing needs you right now.",
+      "document_rejected": "{label} was not accepted: {note}",
+      "document_rejected_plain": "{label} was not accepted. Upload a clearer copy.",
+      "no_documents": "Add a registration paper so we can check the school.",
+      "documents_pending": "We are checking your registration papers. This usually takes two working days.",
+      "enquiries_waiting": "{count, plural, one {# person is waiting for a reply.} other {# people are waiting for a reply.}}",
+      "courses_without_trainer": "{count, plural, one {# course has no trainer named.} other {# courses have no trainer named.}}",
+      "courses_without_date": "{count, plural, one {# course has no start date coming up.} other {# courses have no start date coming up.}}",
+      "listing_not_live": "The school's page is not live yet: {status}.",
+      "open": "Open"
+    },
+    "departments": {
+      "heading": "Departments",
+      "lead": "Courses grouped the way your school groups them.",
+      "ungrouped": "Not in a department",
+      "course": "Course",
+      "trainers": "Trainers",
+      "nextStart": "Next start",
+      "places": "Places",
+      "enquiries": "Enquiries",
+      "noTrainer": "No trainer named",
+      "noDate": "No date",
+      "placesLeft": "{left} of {offered}",
+      "paused": "Paused",
+      "empty": "No courses yet. Add your first course below.",
+      "editTrainers": "Trainers",
+      "editTrainersFor": "Choose who teaches {course}",
+      "saveTrainers": "Save",
+      "cancel": "Cancel",
+      "noStaffYet": "Invite your trainers on the Staff & trainers page first.",
+      "saveFailed": "Could not save that. Try again."
+    },
+    "staff": {
+      "heading": "Staff & trainers",
+      "lead": "Everyone signs in with their own phone number. Only the head of school went through the ID check: the school vouches for its staff.",
+      "unnamed": "Name not added yet",
+      "courses": "{count, plural, =0 {No courses} one {# course} other {# courses}}",
+      "cardShown": "Card shown on courses",
+      "cardHidden": "Card hidden",
+      "noCard": "Has not written a card yet",
+      "showCard": "Show their card on our courses",
+      "remove": "Remove {name}",
+      "invitesHeading": "Invitations waiting",
+      "waiting": "Waiting for them to sign in · until {date}",
+      "withdraw": "Withdraw",
+      "invite": "Invite someone",
+      "phoneLabel": "Their phone number",
+      "roleLabel": "As",
+      "roleTrainer": "Trainer — sees only the courses they teach",
+      "roleAdmin": "Administrator — runs courses, enquiries and staff",
+      "checkTwice": "Check the number twice. The invitation waits for that number to sign in, and nothing is sent to pass on.",
+      "send": "Send invitation",
+      "cancel": "Cancel",
+      "failed": "Could not do that. Try again.",
+      "whoCanDo": "The head of school can do everything. Administrators run courses, enquiries and staff, but not payments or other administrators. Trainers see only their own courses and who asked about them."
+    },
+    "papers": {
+      "heading": "Registration papers",
+      "lead": "We check these before the school's page goes live. They are kept private and never shown on the site.",
+      "none": "No papers added yet.",
+      "uploaded": "Added {date}",
+      "number": "Number {number}",
+      "addHeading": "Add a paper",
+      "kind": "Which paper",
+      "numberLabel": "Number on the paper (optional)",
+      "file": "Photo or scan",
+      "upload": "Upload",
+      "uploaded_ok": "Added. We will check it soon.",
+      "headOnly": "Only the head of school can add papers.",
+      "locked": "Papers can't be changed while the school is being reviewed.",
+      "failed": "Could not upload that. Try again."
+    },
+    "teaching": {
+      "heading": "Your courses at {school}",
+      "lead": "The courses the school has named you on, and the people who asked about them.",
+      "none": "The school has not named you on a course yet. Ask the office to add you.",
+      "enquiriesHeading": "People who asked about your courses"
+    },
+    "card": {
+      "heading": "Your trainer card",
+      "lead": "Shown on the public page of the courses you teach, unless the school hides it. It goes with you if you teach somewhere else.",
+      "name": "Your name",
+      "nameLocked": "Your name is the one on your ID card.",
+      "bio": "About you",
+      "bioHint": "Your trade and your experience, in a line or two. Up to 300 characters.",
+      "bioPlaceholder": "Fifteen years in dressmaking. I trained at …",
+      "photo": "Photo",
+      "photoHint": "A clear photo of your face. It is shown to trainees.",
+      "choosePhoto": "Choose a photo",
+      "removePhoto": "Remove photo",
+      "save": "Save card",
+      "saved": "Saved.",
+      "failed": "Could not save that. Try again.",
+      "preview": "How trainees see it",
+      "taughtBy": "Taught by"
+    }
   }
 }

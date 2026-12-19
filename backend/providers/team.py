@@ -111,7 +111,7 @@ def _stand_down_a_lapsed_invite(*, provider, phone):
     live.save(update_fields=["revoked_at"])
 
 
-def invite_colleague(*, provider, phone, invited_by):
+def invite_colleague(*, provider, phone, invited_by, role=ProviderMembership.Role.MANAGER):
     """Offer a place on this workshop to a phone number.
 
     Only the owner may do this; the caller checks that, because it is a
@@ -125,7 +125,7 @@ def invite_colleague(*, provider, phone, invited_by):
     return ProviderInvite.objects.create(
         provider=provider,
         phone=phone,
-        role=ProviderMembership.Role.MANAGER,
+        role=role,
         invited_by=invited_by,
     )
 

@@ -21,6 +21,7 @@ from enquiries.models import PhoneVerification
 from enquiries.otp import OTPError, request_code, verify_code
 from enquiries.serializers import OTPRequestSerializer
 
+from . import school
 from .identity import has_id_on_file, repeat_id_refusal
 from .lifecycle import ProviderTransitionError, submit_provider
 from .models import TrainerAccount
@@ -88,6 +89,13 @@ def _listing_for(request):
     to do, so they resolve here. The owner-only half is below.
     """
     space = current_workspace(request, _account(request))
+    if space is not None and space.is_trainer:
+        # Refused by default rather than allowed by default. Every endpoint
+        # that reads through here was written for an owner or a manager, who
+        # may see the whole listing; a school's trainer may see the courses
+        # they teach and nothing else, and reaches those through
+        # providers.school_views, which asks for them by name.
+        raise PermissionDenied(_("Trainers can only see the courses they teach."))
     return space.provider if space else None
 
 
@@ -138,14 +146,37 @@ def _session_payload(request):
         # uses it to stop offering what a manager cannot do; the server
         # refuses either way.
         "role": space.role if space else None,
+        # The seat in words: "Head of school", "Administrator", "Trainer" at
+        # a school; "Owner" or "Manager" at a workshop.
+        "role_label": (
+            school.role_label(space.role, institution=school.is_institution(provider))
+            if space
+            else None
+        ),
+        # Which dashboard to open: a school's, or the workshop one.
+        "is_institution": school.is_institution(provider) if provider else False,
         # Every listing this account may act for. One entry is the ordinary
         # case and the frontend shows no switcher for it. Two appear when
         # somebody runs their own yard and helps at a friend's.
         "workspaces": [
             {"id": s.provider.pk, "name": s.provider.name, "role": s.role} for s in spaces
         ],
-        "profile": serialize_profile(provider, account),
+        "profile": _profile_for_seat(space, account),
     }
+
+
+def _profile_for_seat(space, account):
+    """The listing as this seat may see it.
+
+    A school's trainer reads the listing's name and status, but not the
+    school's registration papers: those are the office's business.
+    """
+    if space is None:
+        return serialize_profile(None, account)
+    profile = serialize_profile(space.provider, account)
+    if space.is_trainer and profile and profile.get("business"):
+        profile["business"] = {**profile["business"], "documents": []}
+    return profile
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -282,7 +313,7 @@ class TrainerProfileView(APIView):
         owns = space is not None and space.is_owner
         return Response(
             {
-                "profile": serialize_profile(provider, account),
+                "profile": _profile_for_seat(space, account),
                 "role": space.role if space else None,
                 # Empty list means ready to send. Returned on every read so the
                 # wizard shows a live checklist rather than discovering what is

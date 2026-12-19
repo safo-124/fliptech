@@ -36,6 +36,7 @@ SESSION_KEY = "trainer_provider_id"
 _ROLE_ORDER = {
     ProviderMembership.Role.OWNER: 0,
     ProviderMembership.Role.MANAGER: 1,
+    ProviderMembership.Role.TRAINER: 2,
 }
 
 
@@ -49,6 +50,11 @@ class Workspace:
     @property
     def is_owner(self):
         return self.role == ProviderMembership.Role.OWNER
+
+    @property
+    def is_trainer(self):
+        """A school's teaching staff: their own courses and nothing else."""
+        return self.role == ProviderMembership.Role.TRAINER
 
 
 def workspaces_for(account):

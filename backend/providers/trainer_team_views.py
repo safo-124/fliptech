@@ -20,28 +20,39 @@ from drf_spectacular.utils import extend_schema
 from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers, status
 from rest_framework.authentication import SessionAuthentication
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import team
+from . import school, team
 from .models import ProviderInvite, ProviderMembership
 
 
 class InviteInputSerializer(serializers.Serializer):
     phone = PhoneNumberField()
+    # A school also invites trainers. Omitted means a manager, as it always
+    # did, so the individual trainer's People card needs no change.
+    role = serializers.ChoiceField(
+        choices=[ProviderMembership.Role.MANAGER, ProviderMembership.Role.TRAINER],
+        default=ProviderMembership.Role.MANAGER,
+    )
 
 
-def _member_payload(membership):
+class MemberUpdateSerializer(serializers.Serializer):
+    show_on_courses = serializers.BooleanField()
+
+
+def _member_payload(membership, *, institution=False):
     account = membership.trainer
     return {
         "id": membership.pk,
         "name": account.full_name or "",
         "phone": str(account.phone),
         "role": membership.role,
-        "role_label": membership.get_role_display(),
+        "role_label": school.role_label(membership.role, institution=institution),
         "is_owner": membership.role == ProviderMembership.Role.OWNER,
+        "show_on_courses": membership.show_on_courses,
         "joined_on": membership.created_at.date().isoformat(),
     }
 
@@ -59,11 +70,12 @@ def _sender_name(invite):
     return invite.invited_by.full_name or ""
 
 
-def _invite_payload(invite):
+def _invite_payload(invite, *, institution=False):
     return {
         "id": invite.pk,
         "phone": str(invite.phone),
         "role": invite.role,
+        "role_label": school.role_label(invite.role, institution=institution),
         "invited_by": _sender_name(invite),
         "sent_on": invite.created_at.date().isoformat(),
         "expires_on": invite.expires_at.date().isoformat(),
@@ -101,6 +113,30 @@ class _TrainerTeam(APIView):
             raise NotFound(_("Create your workshop details first."))
         return account, provider
 
+    def team_space(self, request):
+        """The owner, or at a school the office as well (providers.school).
+
+        What each may then do to whom is may_handle_role's question, asked
+        per invite and per person.
+        """
+        from .workspace import current_workspace
+
+        account = self.account(request)
+        space = current_workspace(request, account)
+        if space is None:
+            raise NotFound(_("Create your workshop details first."))
+        if not school.may_manage_team(space):
+            raise PermissionDenied(_("Only the owner of this workshop can do that."))
+        return account, space
+
+    def check_role(self, space, role):
+        if not school.may_handle_role(space, role):
+            raise PermissionDenied(
+                _("Only the head of school can add or remove administrators.")
+                if school.is_institution(space.provider)
+                else _("Only the owner of this workshop can do that.")
+            )
+
     def handle_exception(self, exc):
         if isinstance(exc, team.TeamError):
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
@@ -113,12 +149,20 @@ class TrainerTeamView(_TrainerTeam):
 
     @extend_schema(responses={200: None})
     def get(self, request):
-        _account, provider = self.owned(request)
+        _account, space = self.team_space(request)
+        provider = space.provider
+        institution = school.is_institution(provider)
         return Response(
             {
                 "workshop": provider.name,
-                "members": [_member_payload(m) for m in team.members_of(provider)],
-                "invites": [_invite_payload(i) for i in team.live_invites_for(provider)],
+                "is_institution": institution,
+                "members": [
+                    _member_payload(m, institution=institution) for m in team.members_of(provider)
+                ],
+                "invites": [
+                    _invite_payload(i, institution=institution)
+                    for i in team.live_invites_for(provider)
+                ],
             }
         )
 
@@ -129,15 +173,25 @@ class TrainerTeamInvitesView(_TrainerTeam):
 
     @extend_schema(request=InviteInputSerializer, responses={201: None})
     def post(self, request):
-        account, provider = self.owned(request)
+        account, space = self.team_space(request)
         serializer = InviteInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        role = serializer.validated_data["role"]
+        institution = school.is_institution(space.provider)
+        if role == ProviderMembership.Role.TRAINER and not institution:
+            # A workshop is its owner and whoever helps them run it; a
+            # trainer seat only means something where there is an office.
+            raise ValidationError({"role": _("Trainers are added by schools.")})
+        self.check_role(space, role)
         invite = team.invite_colleague(
-            provider=provider,
+            provider=space.provider,
             phone=serializer.validated_data["phone"],
             invited_by=account,
+            role=role,
         )
-        return Response(_invite_payload(invite), status=status.HTTP_201_CREATED)
+        return Response(
+            _invite_payload(invite, institution=institution), status=status.HTTP_201_CREATED
+        )
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -146,23 +200,48 @@ class TrainerTeamInviteView(_TrainerTeam):
 
     @extend_schema(responses={204: None})
     def delete(self, request, invite_id):
-        _account, provider = self.owned(request)
-        invite = ProviderInvite.objects.filter(provider=provider, pk=invite_id).first()
+        _account, space = self.team_space(request)
+        invite = ProviderInvite.objects.filter(provider=space.provider, pk=invite_id).first()
         if invite is None:
             raise NotFound(_("No such invitation."))
+        self.check_role(space, invite.role)
         team.revoke_invite(invite)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @method_decorator(csrf_protect, name="dispatch")
 class TrainerTeamMemberView(_TrainerTeam):
-    """DELETE: take somebody off this workshop. Never the owner."""
+    """DELETE: take somebody off this workshop. Never the owner.
+    PATCH: at a school, show or hide their trainer card on its courses."""
+
+    def _membership(self, space, membership_id):
+        membership = ProviderMembership.objects.filter(
+            provider=space.provider, pk=membership_id
+        ).first()
+        if membership is None:
+            raise team.TeamError(_("That person is not on this workshop."))
+        return membership
 
     @extend_schema(responses={204: None})
     def delete(self, request, membership_id):
-        _account, provider = self.owned(request)
-        team.remove_member(provider=provider, membership_id=membership_id)
+        _account, space = self.team_space(request)
+        membership = self._membership(space, membership_id)
+        if membership.role != ProviderMembership.Role.OWNER:
+            self.check_role(space, membership.role)
+        team.remove_member(provider=space.provider, membership_id=membership_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(request=MemberUpdateSerializer, responses={200: None})
+    def patch(self, request, membership_id):
+        _account, space = self.team_space(request)
+        if not school.is_institution(space.provider):
+            raise NotFound(_("Trainer cards are shown on schools' courses."))
+        membership = self._membership(space, membership_id)
+        serializer = MemberUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        membership.show_on_courses = serializer.validated_data["show_on_courses"]
+        membership.save(update_fields=["show_on_courses", "updated_at"])
+        return Response(_member_payload(membership, institution=True))
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -184,7 +263,9 @@ class TrainerInvitationsView(_TrainerTeam):
                         "id": invite.pk,
                         "workshop": invite.provider.name,
                         "invited_by": _sender_name(invite),
-                        "role_label": ProviderMembership.Role(invite.role).label,
+                        "role_label": school.role_label(
+                            invite.role, institution=school.is_institution(invite.provider)
+                        ),
                         # An offer of the listing itself reads differently from
                         # an offer of a place on it, and the card says so.
                         "is_ownership": invite.role == ProviderMembership.Role.OWNER,

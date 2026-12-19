@@ -239,7 +239,14 @@ function Programmes({ provider }: { provider: ProviderDetail }) {
                   <div className="p-5 sm:p-6">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div>
-                        <TradeChip name={programme.trade} colour={programme.trade_colour} />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <TradeChip name={programme.trade} colour={programme.trade_colour} />
+                          {programme.department ? (
+                            <span className="text-xs font-semibold text-[var(--color-muted-foreground)]">
+                              {programme.department}
+                            </span>
+                          ) : null}
+                        </div>
                         <h3 className="mt-3 text-xl font-bold tracking-tight">
                           {programme.title}
                         </h3>
@@ -302,6 +309,44 @@ function Programmes({ provider }: { provider: ProviderDetail }) {
                         <Row label={t("placesRemaining")} value={`${nextIntake.places_remaining}`} />
                       ) : null}
                     </dl>
+
+                    {programme.trainers?.length ? (
+                      <div className="mt-4">
+                        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-muted-foreground)]">
+                          {t("taughtBy")}
+                        </p>
+                        <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {programme.trainers.map((trainer) => (
+                            <li
+                              key={trainer.name}
+                              className="flex items-start gap-3 rounded-xl border border-[var(--color-border)] p-3"
+                            >
+                              {trainer.photo_url ? (
+                                // eslint-disable-next-line @next/next/no-img-element -- a trainer's upload on the API origin
+                                <img
+                                  src={trainer.photo_url}
+                                  alt=""
+                                  loading="lazy"
+                                  className="size-11 shrink-0 rounded-full object-cover"
+                                />
+                              ) : (
+                                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--color-muted)] text-sm font-bold text-[var(--color-muted-foreground)]">
+                                  {trainer.name.slice(0, 1)}
+                                </span>
+                              )}
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold">{trainer.name}</p>
+                                {trainer.bio ? (
+                                  <p className="mt-0.5 text-xs leading-5 text-[var(--color-muted-foreground)]">
+                                    {trainer.bio}
+                                  </p>
+                                ) : null}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
                   </div>
 
                   <Separator />
