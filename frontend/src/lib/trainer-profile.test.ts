@@ -12,6 +12,7 @@ import {
 
 const complete: TrainerDraftForm = {
   ...EMPTY_TRAINER_DRAFT,
+  kind: "individual",
   full_name: "Ama Mensah",
   role: "owner",
   id_document_type: "ghana_card",
@@ -34,6 +35,12 @@ const complete: TrainerDraftForm = {
 describe("trainer profile form", () => {
   it("builds the nested API payload and permits an unknown intake date", () => {
     expect(trainerProfilePayload(complete)).toEqual({
+      kind: "individual",
+      institution_kind: "",
+      year_founded: null,
+      office_phone: "",
+      office_email: "",
+      authority_declared: false,
       full_name: "Ama Mensah",
       role: "owner",
       id_document_type: "ghana_card",
@@ -77,6 +84,7 @@ describe("trainer profile form", () => {
         fee_includes_ppe: false,
         fee_includes_certificate: false,
         certificate_awarded: "",
+        department: "",
         extra_costs: null,
         extra_costs_note: "",
         intake: null,
@@ -295,3 +303,62 @@ describe("numbers as people type them", () => {
   });
 });
 
+
+describe("a school signing up", () => {
+  const school: TrainerDraftForm = {
+    ...complete,
+    kind: "institution",
+    role: "head",
+    institution_kind: "private_vocational",
+    year_founded: "2009",
+    office_phone: "0302123456",
+    office_email: "office@example.com",
+    authority_declared: true,
+    department: "Electrical",
+  };
+  const problems = (draft: TrainerDraftForm) => {
+    const result = trainerDraftSchemaFor(null).safeParse(draft);
+    return result.success ? [] : result.error.issues.map((issue) => String(issue.path[0]));
+  };
+
+  it("is asked how they train before anything else", () => {
+    expect(problems({...complete, kind: ""})).toContain("kind");
+  });
+
+  it("accepts a complete school", () => {
+    expect(problems(school)).toEqual([]);
+  });
+
+  it("needs its kind, the promise, and a school role", () => {
+    expect(problems({...school, institution_kind: ""})).toContain("institution_kind");
+    expect(problems({...school, authority_declared: false})).toContain("authority_declared");
+    expect(problems({...school, role: "owner"})).toContain("role");
+    // And one person cannot call themselves the head of a school.
+    expect(problems({...complete, role: "head"})).toContain("role");
+  });
+
+  it("checks the office phone and email only when given", () => {
+    expect(problems({...school, office_phone: "", office_email: ""})).toEqual([]);
+    expect(problems({...school, office_phone: "12"})).toContain("office_phone");
+    expect(problems({...school, office_email: "office"})).toContain("office_email");
+  });
+
+  it("sends the school's details and the course's department", () => {
+    const payload = trainerProfilePayload(school);
+    expect(payload).toMatchObject({
+      kind: "institution",
+      institution_kind: "private_vocational",
+      year_founded: 2009,
+      office_phone: "+233302123456",
+      office_email: "office@example.com",
+      authority_declared: true,
+    });
+    expect(payload.programme?.department).toBe("Electrical");
+  });
+
+  it("sends no school details for one person, and no kind before it is chosen", () => {
+    const payload = trainerProfilePayload({...school, kind: "individual", role: "owner"});
+    expect(payload).toMatchObject({institution_kind: "", year_founded: null, authority_declared: false});
+    expect(trainerProfilePayload({...complete, kind: ""})).not.toHaveProperty("kind");
+  });
+});

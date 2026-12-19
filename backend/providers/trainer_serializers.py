@@ -20,6 +20,8 @@ from core.placeholders import (
 from geography.models import Area
 
 from .models import (
+    Business,
+    BusinessDocument,
     PremisesTenure,
     ProviderPhoto,
     ProviderVideo,
@@ -96,6 +98,8 @@ class TrainerProgrammeInputSerializer(RejectUnknownFieldsMixin, serializers.Seri
     # listed. Sent instead of trade_id; the course goes under the Other trade.
     trade_other = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
     title = serializers.CharField(max_length=200)
+    # A school's department ("Fashion"). Optional, and blank for a workshop.
+    department = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
     fee = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
     instalments_allowed = serializers.BooleanField(required=False, default=False)
     # Asked as two choices rather than typed. See Programme.instalment_count.
@@ -239,6 +243,28 @@ class TrainerProfileInputSerializer(RejectUnknownFieldsMixin, serializers.Serial
         max_length=60, required=False, allow_blank=True, default=""
     )
 
+    # --- who is signing up: an individual, or a school or institute ---
+    # Asked once, straight after the phone code. Settable only until the first
+    # submission (save_owned_profile ignores a change after that): what staff
+    # checked depends on it. Left out, it is not changed, so every form from
+    # before institutions existed keeps saving as it did.
+    kind = serializers.ChoiceField(choices=Business.Kind.choices, required=False)
+    institution_kind = serializers.ChoiceField(
+        choices=Business.InstitutionKind.choices, required=False, allow_blank=True
+    )
+    year_founded = serializers.IntegerField(
+        min_value=1900, max_value=2100, required=False, allow_null=True
+    )
+    office_phone = PhoneNumberField(required=False, allow_blank=True)
+    office_email = serializers.EmailField(required=False, allow_blank=True)
+    # "I am allowed to act for this institution", stored as a timestamp.
+    authority_declared = serializers.BooleanField(required=False, default=False)
+
+    def validate_year_founded(self, value):
+        if value is not None and value > timezone.localdate().year:
+            raise serializers.ValidationError(_("That year has not happened yet."))
+        return value
+
     # --- the workshop ---
     name = serializers.CharField(max_length=200)
     owner_name = serializers.CharField(
@@ -371,9 +397,35 @@ class TrainerProfileInputSerializer(RejectUnknownFieldsMixin, serializers.Serial
             errors["latitude"] = problem
             errors["longitude"] = problem
 
+        # The roles on offer depend on who is signing up: "Head or director"
+        # means nothing for one person's yard, "Owner" little for a school.
+        kind = attrs.get("kind")
+        role = attrs.get("role")
+        if (
+            role
+            and kind == Business.Kind.INSTITUTION
+            and role not in TrainerAccount.INSTITUTION_ROLES
+        ):
+            errors["role"] = _("Choose head or director, administrator, or lead trainer.")
+        elif (
+            role
+            and kind != Business.Kind.INSTITUTION
+            and role not in TrainerAccount.INDIVIDUAL_ROLES
+        ):
+            # No kind sent is a save from before institutions existed: one person.
+            errors["role"] = _("Choose owner, manager, or lead trainer.")
+
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
+
+
+class TrainerBusinessDocumentUploadSerializer(serializers.Serializer):
+    """Documentation for the multipart endpoint, like the ones below."""
+
+    document = serializers.ImageField()
+    kind = serializers.ChoiceField(choices=BusinessDocument.Kind.choices)
+    number = serializers.CharField(max_length=100, required=False, allow_blank=True)
 
 
 # --- Upload schemas -------------------------------------------------------

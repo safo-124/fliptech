@@ -165,7 +165,28 @@ class Business(TimeStampedModel):
     what it already was.
     """
 
+    class Kind(models.TextChoices):
+        INDIVIDUAL = "individual", "An individual who trains on their own"
+        INSTITUTION = "institution", "A school or training institute"
+
+    class InstitutionKind(models.TextChoices):
+        PRIVATE_VOCATIONAL = "private_vocational", "Private vocational school"
+        PUBLIC_TECHNICAL = "public_technical", "Public technical institute"
+        NGO_OR_FAITH = "ngo_or_faith", "NGO, church or community training centre"
+        COMPANY = "company", "Company training centre"
+
     name = models.CharField(max_length=200)
+
+    # Who signed up, and so what they were asked for. Every business that
+    # existed before this was added is an individual's, which is what each of
+    # them was: one person, one yard, one ID. An institution is asked for
+    # registration documents as well as the ID of the person signing for it
+    # (BusinessDocument, submission_blockers).
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.INDIVIDUAL)
+    institution_kind = models.CharField(max_length=30, choices=InstitutionKind.choices, blank=True)
+    year_founded = models.PositiveSmallIntegerField(null=True, blank=True)
+    office_phone = PhoneNumberField(blank=True)
+    office_email = models.EmailField(blank=True)
 
     # Switched off rather than deleted, so a listing that must come down takes
     # its shop and its courses with it in one action and can come back the
@@ -180,6 +201,69 @@ class Business(TimeStampedModel):
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_institution(self):
+        return self.kind == self.Kind.INSTITUTION
+
+
+class BusinessDocument(TimeStampedModel):
+    """A registration document an institution sends with its sign-up.
+
+    Private, like the ID photo: written to private storage, never served
+    publicly, opened in the back office through a permission-checked view.
+    Only the outcome of the check is ever shown to the public ("Registered
+    business", "CTVET registered"), never the document.
+
+    Many per business, because a school can have several (its company
+    registration and its CTVET certificate), and each is checked on its own.
+    """
+
+    class Kind(models.TextChoices):
+        ORC_REGISTRATION = "orc_registration", "Business registration (ORC)"
+        CTVET_REGISTRATION = "ctvet_registration", "CTVET registration"
+        MINISTRY_LETTER = "ministry_letter", "Letter from the ministry or GES"
+        TIN = "tin", "Tax identification number (TIN)"
+        AUTHORITY_LETTER = "authority_letter", "Letter from the head allowing sign-up"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting to be checked"
+        ACCEPTED = "accepted", "Checked and accepted"
+        REJECTED = "rejected", "Not accepted"
+
+    # Any one of these is enough to sign up as an institution. TIN and the
+    # head's letter help a reviewer but do not show the institution exists.
+    PROOF_KINDS = (Kind.ORC_REGISTRATION, Kind.CTVET_REGISTRATION, Kind.MINISTRY_LETTER)
+
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="documents")
+    kind = models.CharField(max_length=30, choices=Kind.choices)
+    number = models.CharField(max_length=100, blank=True)
+    file = models.FileField(upload_to="business-documents/%Y/%m/", storage=private_storage)
+    uploaded_by = models.ForeignKey(
+        "TrainerAccount",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="business_documents",
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.CharField(max_length=300, blank=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ["business", "kind", "-created_at"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} for {self.business}"
 
 
 class Provider(TimeStampedModel):
@@ -400,6 +484,12 @@ class TrainerAccount(TimeStampedModel):
         OWNER = "owner", "Owner"
         MANAGER = "manager", "Manager"
         LEAD_TRAINER = "lead_trainer", "Lead trainer"
+        # The person signing up for an institution.
+        HEAD = "head", "Head or director"
+        ADMINISTRATOR = "administrator", "Administrator"
+
+    INSTITUTION_ROLES = (Role.HEAD, Role.ADMINISTRATOR, Role.LEAD_TRAINER)
+    INDIVIDUAL_ROLES = (Role.OWNER, Role.MANAGER, Role.LEAD_TRAINER)
 
     class IdentityDocument(models.TextChoices):
         GHANA_CARD = "ghana_card", "Ghana Card"
@@ -448,6 +538,9 @@ class TrainerAccount(TimeStampedModel):
     # Section 10: the platform holds personal data and needs a lawful basis
     # recorded, not assumed.
     data_consent_at = models.DateTimeField(null=True, blank=True)
+    # "I am allowed to act for this institution": asked only of someone
+    # signing up a school, and stored as the moment it was said.
+    authority_declared_at = models.DateTimeField(null=True, blank=True)
 
     approval_status = models.CharField(
         max_length=20,

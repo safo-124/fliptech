@@ -15,6 +15,26 @@ class UnconfirmedTrainerError(ProviderTransitionError):
     """A self-submitted listing whose owner has not been confirmed yet."""
 
 
+class UncheckedInstitutionError(ProviderTransitionError):
+    """A school's listing none of whose registration documents is accepted yet."""
+
+
+def institution_is_checked(provider):
+    """Whether a school has at least one registration document staff accepted.
+
+    True for an individual's listing, which has no documents to check: its
+    check is the person's ID, which UnconfirmedTrainerError already covers.
+    """
+    from .models import BusinessDocument
+
+    business = provider.business
+    if business is None or not business.is_institution:
+        return True
+    return business.documents.filter(
+        kind__in=BusinessDocument.PROOF_KINDS, status=BusinessDocument.Status.ACCEPTED
+    ).exists()
+
+
 def _save_transition(provider, *, actor, reason, fields):
     provider._history_user = actor
     provider._change_reason = reason
@@ -60,6 +80,10 @@ def publish_provider(provider, *, actor, approve_photos=True):
     ).exists():
         raise UnconfirmedTrainerError(
             "The trainer who submitted this listing has not been confirmed yet."
+        )
+    if not institution_is_checked(provider):
+        raise UncheckedInstitutionError(
+            "None of this institution's registration documents has been accepted yet."
         )
 
     now = timezone.now()

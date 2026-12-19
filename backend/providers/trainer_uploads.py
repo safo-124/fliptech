@@ -30,8 +30,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .admin_upload import validate_image_upload
-from .models import ProviderEvidence, ProviderPhoto, TrainerAccount, TrainerIdPhoto
+from .models import (
+    BusinessDocument,
+    GovernmentStatus,
+    ProviderEvidence,
+    ProviderPhoto,
+    TrainerAccount,
+    TrainerIdPhoto,
+)
 from .trainer_serializers import (
+    TrainerBusinessDocumentUploadSerializer,
     TrainerIdentityDocumentSerializer,
     TrainerIdentityStoredSerializer,
     TrainerLogoSerializer,
@@ -398,3 +406,170 @@ class TrainerLogoView(APIView):
         if provider.logo:
             provider.logo.delete(save=True)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# A school has a few documents, not a folder: company registration, CTVET,
+# perhaps a TIN and a letter. The cap keeps a review queue reviewable.
+MAX_BUSINESS_DOCUMENTS = 8
+
+
+def _note_ctvet_claim(provider, number):
+    """A school's own CTVET number feeds the public CTVET record as a claim.
+
+    Only ever from "not claimed" to "claimed, not independently verified":
+    anything staff have already documented is theirs, and a sign-up never
+    overwrites it. GovernmentStatus shows a status exactly as documented.
+    """
+    record, _created = GovernmentStatus.objects.get_or_create(provider=provider)
+    if record.registration_status != GovernmentStatus.Status.NOT_CLAIMED:
+        return
+    record.registration_status = GovernmentStatus.Status.CLAIMED_NOT_VERIFIED
+    record.registration_number = number[:100]
+    record.source_note = "Number given by the institution at sign-up."
+    record.save()
+
+
+class TrainerBusinessDocumentsView(APIView):
+    """An institution's registration documents. Private, like the ID photo.
+
+    Sent after the campus is saved, because a document belongs to the business
+    and the business is made with the listing. Nothing here returns a URL:
+    the reviewer opens the file in the back office, and the school only sees
+    where each check has got to (business_payload).
+    """
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    @extend_schema(
+        request={"multipart/form-data": TrainerBusinessDocumentUploadSerializer},
+        responses={201: None},
+    )
+    def post(self, request):
+        from .trainer_profiles import (
+            EDITABLE_STATUSES,
+            TrainerProfileConflict,
+            business_payload,
+            get_owned_profile,
+        )
+        from .trainer_views import IsActiveTrainer, _account
+
+        if not IsActiveTrainer().has_permission(request, self):
+            return Response({"detail": _("Not a trainer.")}, status=status.HTTP_403_FORBIDDEN)
+        account = _account(request)
+        # The owner's, not a manager's: these say who the institution is.
+        try:
+            provider = get_owned_profile(account)
+        except TrainerProfileConflict as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        if provider is None:
+            return Response(
+                {"detail": _("Save your campus details before adding documents.")},
+                status=status.HTTP_409_CONFLICT,
+            )
+        if provider.status not in EDITABLE_STATUSES:
+            return Response(
+                {"detail": _("This listing is locked while it is being reviewed.")},
+                status=status.HTTP_409_CONFLICT,
+            )
+        business = provider.business
+        if not business.is_institution:
+            return Response(
+                {"detail": _("Documents are for schools and institutes.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        kind = request.data.get("kind", "")
+        if kind not in BusinessDocument.Kind.values:
+            return Response({"kind": [_("Choose which document this is.")]}, status=400)
+        number = (request.data.get("number") or "").strip()[:100]
+        if business.documents.count() >= MAX_BUSINESS_DOCUMENTS:
+            return Response(
+                {"detail": _("That is as many documents as one institution can add.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        upload = request.FILES.get("document")
+        refusal = validate_image_upload(upload)
+        if refusal is not None:
+            return Response({"detail": refusal}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            # One of each kind waiting to be checked: a second photo of the
+            # same certificate replaces the first rather than queueing beside it.
+            replaced = [
+                row.file
+                for row in business.documents.filter(
+                    kind=kind, status=BusinessDocument.Status.PENDING
+                )
+            ]
+            business.documents.filter(kind=kind, status=BusinessDocument.Status.PENDING).delete()
+            document = BusinessDocument(
+                business=business, kind=kind, number=number, uploaded_by=account
+            )
+            document.file = upload
+            try:
+                document.save()
+            except Exception:
+                logger.exception("Business document upload failed for account %s", account.pk)
+                return Response(
+                    {"detail": _("That file could not be read. Try another.")},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if kind == BusinessDocument.Kind.CTVET_REGISTRATION and number:
+                _note_ctvet_claim(provider, number)
+        for old in replaced:
+            if old:
+                try:
+                    old.delete(save=False)
+                except OSError:
+                    logger.warning("Could not remove a replaced business document", exc_info=True)
+
+        business.refresh_from_db()
+        return Response(business_payload(provider, account), status=status.HTTP_201_CREATED)
+
+
+class TrainerBusinessDocumentDeleteView(APIView):
+    """Take back a document that has not been checked yet."""
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, document_id):
+        from .trainer_profiles import (
+            EDITABLE_STATUSES,
+            TrainerProfileConflict,
+            business_payload,
+            get_owned_profile,
+        )
+        from .trainer_views import IsActiveTrainer, _account
+
+        if not IsActiveTrainer().has_permission(request, self):
+            return Response({"detail": _("Not a trainer.")}, status=status.HTTP_403_FORBIDDEN)
+        account = _account(request)
+        try:
+            provider = get_owned_profile(account)
+        except TrainerProfileConflict as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        if provider is None or provider.status not in EDITABLE_STATUSES:
+            return Response(
+                {"detail": _("This listing is locked while it is being reviewed.")},
+                status=status.HTTP_409_CONFLICT,
+            )
+        document = provider.business.documents.filter(pk=document_id).first()
+        if document is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        if document.status != BusinessDocument.Status.PENDING:
+            # A checked document is part of the record of that check.
+            return Response(
+                {"detail": _("A document that has been checked cannot be removed.")},
+                status=status.HTTP_409_CONFLICT,
+            )
+        file = document.file
+        document.delete()
+        if file:
+            try:
+                file.delete(save=False)
+            except OSError:
+                logger.warning("Could not remove a business document", exc_info=True)
+        return Response(business_payload(provider, account), status=status.HTTP_200_OK)

@@ -80,7 +80,23 @@ const coordinate = (
     .refine((value) => Number.isFinite(Number(value)), v(messages.invalid))
     .refine((value) => Number(value) >= minimum && Number(value) <= maximum, v(messages.range));
 
+/** Mirrors TrainerAccount.INSTITUTION_ROLES and INDIVIDUAL_ROLES in the backend. */
+export const INSTITUTION_ROLES = ["head", "administrator", "lead_trainer"] as const;
+export const INDIVIDUAL_ROLES = ["owner", "manager", "lead_trainer"] as const;
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const trainerDraftShape = z.object({
+  // --- who signed up: one person, or a school ---
+  // "" until chosen on the first step. A school is asked for different things:
+  // its kind, a registration paper, and that the person may act for it.
+  kind: z.string(),
+  institution_kind: z.string(),
+  year_founded: optionalPastYear(1900),
+  office_phone: z.string().trim(),
+  office_email: z.string().trim().max(254, v("tooLong")),
+  authority_declared: z.boolean(),
+
   // --- who is submitting this ---
   // Required, because confirming an account is the judgement that this
   // person speaks for this workshop, and a verified phone only proves they
@@ -133,6 +149,8 @@ const trainerDraftShape = z.object({
   // "Other (describe)": the trainer's own words, when trade_id is "other".
   trade_other: z.string().max(80),
   programme_title: requiredText("courseTitleRequired", 200),
+  // A school's department, like "Electrical". Optional.
+  department: z.string().trim().max(80, v("tooLong")),
   fee: cediAmount("feeInvalid", false),
   duration_weeks: z
     .string()
@@ -230,6 +248,28 @@ function courseIssues(values: CourseRuleValues) {
 }
 
 export const trainerDraftSchema = trainerDraftShape.superRefine((values, context) => {
+  if (!values.kind) context.addIssue({code: "custom", path: ["kind"], message: v("kindRequired")});
+  const institution = values.kind === "institution";
+  if (institution) {
+    if (!values.institution_kind) {
+      context.addIssue({code: "custom", path: ["institution_kind"], message: v("institutionKindRequired")});
+    }
+    if (values.office_phone && !ghanaPhoneSchema.safeParse(values.office_phone).success) {
+      context.addIssue({code: "custom", path: ["office_phone"], message: v("phoneInvalid")});
+    }
+    if (values.office_email && !EMAIL.test(values.office_email)) {
+      context.addIssue({code: "custom", path: ["office_email"], message: v("officeEmailInvalid")});
+    }
+    if (!values.authority_declared) {
+      context.addIssue({code: "custom", path: ["authority_declared"], message: v("authorityRequired")});
+    }
+  }
+  // The roles on offer depend on who signed up; one picked before the choice
+  // changed is asked again rather than sent and refused.
+  const roles: readonly string[] = institution ? INSTITUTION_ROLES : INDIVIDUAL_ROLES;
+  if (values.role && !roles.includes(values.role)) {
+    context.addIssue({code: "custom", path: ["role"], message: v("roleRequired")});
+  }
   // The number must have the shape of the ID type chosen (lib/id-numbers.ts).
   // Checked on the tidied number, so spaces and small letters are not errors.
   const idIssue = idNumberIssue(
@@ -272,6 +312,7 @@ const courseSchema = trainerDraftShape
     trade_id: true,
     trade_other: true,
     programme_title: true,
+    department: true,
     fee: true,
     duration_weeks: true,
     instalments_allowed: true,
@@ -333,6 +374,12 @@ export function trainerDraftSchemaFor(existingIntakeStartDate?: string | null) {
 }
 
 export const EMPTY_TRAINER_DRAFT: TrainerDraftForm = {
+  kind: "",
+  institution_kind: "",
+  year_founded: "",
+  office_phone: "",
+  office_email: "",
+  authority_declared: false,
   full_name: "",
   role: "",
   id_document_type: "",
@@ -360,6 +407,7 @@ export const EMPTY_TRAINER_DRAFT: TrainerDraftForm = {
   trade_id: "",
   trade_other: "",
   programme_title: "",
+  department: "",
   fee: "",
   duration_weeks: "",
   instalments_allowed: false,
@@ -438,8 +486,16 @@ function optionalNumber(value: string): number | null {
  */
 export function trainerProfilePayload(raw: TrainerDraftForm) {
   const course = courseSchema.safeParse(raw);
+  const institution = raw.kind === "institution";
 
   return {
+    // Not sent until chosen, so a save leaves the stored choice alone.
+    ...(raw.kind ? {kind: raw.kind} : {}),
+    institution_kind: institution ? raw.institution_kind : "",
+    year_founded: institution ? optionalNumber(raw.year_founded.trim()) : null,
+    office_phone: institution && raw.office_phone ? toGhanaE164(raw.office_phone) : "",
+    office_email: institution ? raw.office_email.trim() : "",
+    authority_declared: institution && raw.authority_declared,
     full_name: raw.full_name.trim(),
     role: raw.role,
     id_document_type: raw.id_document_type,
@@ -473,6 +529,7 @@ function programmePayload(values: z.infer<typeof courseSchema>) {
     trade_id: values.trade_id === "other" ? null : Number(values.trade_id),
     trade_other: values.trade_id === "other" ? values.trade_other.trim() : "",
     title: values.programme_title,
+    department: values.department.trim(),
     fee: plainCedis(values.fee),
     instalments_allowed: values.instalments_allowed,
     instalment_count: values.instalments_allowed ? optionalNumber(values.instalment_count) : null,
@@ -509,7 +566,17 @@ function programmePayload(values: z.infer<typeof courseSchema>) {
 /** The fields that describe the workshop and the person, without the course. */
 function baseDraftFrom(profile: TrainerProfile) {
   const identity = profile.identity;
+  const business = profile.business;
   return {
+    kind: business?.kind ?? "individual",
+    institution_kind: business?.institution_kind ?? "",
+    year_founded:
+      business?.year_founded === null || business?.year_founded === undefined
+        ? ""
+        : String(business.year_founded),
+    office_phone: business?.office_phone ?? "",
+    office_email: business?.office_email ?? "",
+    authority_declared: business?.authority_declared ?? false,
     full_name: identity?.full_name ?? "",
     role: identity?.role ?? "",
     id_document_type: identity?.id_document_type ?? "",
@@ -563,6 +630,7 @@ export function draftFromTrainerProfile(profile: TrainerProfile): TrainerDraftFo
     trade_id: programme.trade.slug === "other" ? "other" : String(programme.trade.id),
     trade_other: programme.trade_other ?? "",
     programme_title: programme.title,
+    department: programme.department ?? "",
     fee: String(programme.fee),
     duration_weeks: String(programme.duration_weeks),
     instalments_allowed: programme.instalments_allowed,

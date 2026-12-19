@@ -5,10 +5,12 @@ import {clearAllDrafts} from "./drafts";
 import {getWhoami} from "./session-api";
 import {API_URL, TrainerApiError, trainerFetch} from "./trainer-fetch";
 import type {
+  BusinessDocumentKind,
   Paginated,
   ProviderPhotoKind,
   Trade,
   TrainerArea,
+  TrainerBusiness,
   TrainerDashboard,
   TrainerEnquiry,
   TrainerIdUpload,
@@ -271,6 +273,29 @@ export async function uploadTrainerIdentityDocument(file: File, idDocumentType: 
   return trainerFetch<TrainerIdUpload>("/api/trainer/profile/identity/", {
     method: "POST",
     body: form,
+  });
+}
+
+/**
+ * One of a school's registration papers. Sent after the campus is saved: a
+ * paper belongs to the business, which is made with the listing. A new paper
+ * of a kind still waiting to be checked replaces the old one.
+ */
+export function uploadTrainerBusinessDocument(file: File, kind: BusinessDocumentKind, number: string) {
+  const form = new FormData();
+  form.append("document", file);
+  form.append("kind", kind);
+  form.append("number", number);
+  return trainerFetch<TrainerBusiness>("/api/trainer/profile/documents/", {
+    method: "POST",
+    body: form,
+  });
+}
+
+/** Take back a paper staff have not checked yet. */
+export function deleteTrainerBusinessDocument(documentId: number) {
+  return trainerFetch<TrainerBusiness>(`/api/trainer/profile/documents/${documentId}/`, {
+    method: "DELETE",
   });
 }
 

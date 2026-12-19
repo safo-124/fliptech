@@ -235,6 +235,10 @@ test.describe("trainer self-registration on a phone", () => {
     await page.getByRole("button", {name: "Verify and continue"}).click();
 
     // About you: what the confirming admin decides on, asked first.
+    // How do you train? comes first; one person keeps the old steps.
+    await expect(page.getByRole("heading", {name: "How do you train?"})).toBeVisible();
+    await page.getByLabel(/On my own/).check();
+    await page.getByRole("button", {name: "Continue", exact: true}).click();
     await expect(page.getByRole("heading", {name: "About you"})).toBeVisible();
     await page.getByLabel("Your full name").fill("Ama Mensah");
     await page.getByLabel("Your role here").selectOption("owner");
@@ -258,7 +262,12 @@ test.describe("trainer self-registration on a phone", () => {
     // The workshop is saved on the way to the photos, before there is a
     // course to send. That save used to fail without a word on screen.
     await expect(page.getByRole("heading", {name: "Photos", exact: true})).toBeVisible();
-    expect(api.saves[0]).toMatchObject({name: "Accra Welding Works", area_id: 7, programme: null});
+    expect(api.saves[0]).toMatchObject({
+      kind: "individual",
+      name: "Accra Welding Works",
+      area_id: 7,
+      programme: null,
+    });
     await page.getByRole("button", {name: "Continue to course"}).click();
 
     await page.getByLabel("Category").selectOption("3");
@@ -309,6 +318,10 @@ test.describe("trainer sign-up and the rest of the site share one login", () => 
 
     await page.goto(`${publicSite}/trainer/join`);
 
+    // How do you train? comes first; one person keeps the old steps.
+    await expect(page.getByRole("heading", {name: "How do you train?"})).toBeVisible();
+    await page.getByLabel(/On my own/).check();
+    await page.getByRole("button", {name: "Continue", exact: true}).click();
     await expect(page.getByRole("heading", {name: "About you"})).toBeVisible();
     await expect(page.getByLabel("Mobile number")).toHaveCount(0);
     await expect(page.getByLabel("Your full name")).toHaveValue("Kwabena Owusu");
@@ -336,6 +349,10 @@ test.describe("trainer sign-up and the rest of the site share one login", () => 
 
     await page.goto(`${publicSite}/trainer/join`);
 
+    // How do you train? comes first; one person keeps the old steps.
+    await expect(page.getByRole("heading", {name: "How do you train?"})).toBeVisible();
+    await page.getByLabel(/On my own/).check();
+    await page.getByRole("button", {name: "Continue", exact: true}).click();
     await expect(page.getByRole("heading", {name: "About you"})).toBeVisible();
     await expect(page.getByLabel("Your full name")).toHaveValue("Kwabena Owusu");
     const left = await page.evaluate(() => ({
@@ -355,6 +372,8 @@ test.describe("sent back from review", () => {
     await mockTrainerApi(page, {signedInAs: {userId: 9, name: "Kwabena Owusu"}, refusePinOnSubmit: true});
     await page.goto(`${publicSite}/trainer/join`);
 
+    await page.getByLabel(/On my own/).check();
+    await page.getByRole("button", {name: "Continue", exact: true}).click();
     await page.getByLabel("Your role here").selectOption("owner");
     await page.getByLabel("ID type").selectOption("ghana_card");
     await page.getByLabel("ID number").fill("GHA-000111222-3");

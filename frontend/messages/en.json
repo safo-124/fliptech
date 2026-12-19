@@ -1050,7 +1050,11 @@
     "instalmentNoteRequired": "Explain the instalment arrangement",
     "instalmentNoteUnits": "Say what the number means, for example \"3 payments over 3 months\" or \"pay within 30 days\"",
     "startDateInFuture": "Choose a start date in the future",
-    "amountInvalid": "Enter an amount as a number, for example 300, or leave it empty"
+    "amountInvalid": "Enter an amount as a number, for example 300, or leave it empty",
+    "kindRequired": "Choose how you train",
+    "institutionKindRequired": "Choose what kind of institution this is",
+    "officeEmailInvalid": "Enter a full email address, like office@example.com.",
+    "authorityRequired": "Tick this to say you may sign up for this institution"
   },
   "EnquiryForm": {
     "codeSendFailed": "Could not send the code.",
@@ -1959,8 +1963,10 @@
       "data_consent": "Accept how we handle your personal information."
     },
     "steps": {
+      "kind": "How you train",
       "you": "You",
       "workshop": "Workshop",
+      "documents": "Documents",
       "photos": "Photos",
       "course": "Course",
       "review": "Review"
@@ -1968,7 +1974,9 @@
     "roles": {
       "owner": "I own this workshop",
       "manager": "I manage it",
-      "lead_trainer": "I am the lead trainer"
+      "lead_trainer": "I am the lead trainer",
+      "head": "I am the head or director",
+      "administrator": "I run the office (administrator)"
     },
     "idTypes": {
       "ghana_card": "Ghana Card",
@@ -2262,7 +2270,65 @@
       "electrical": "For example: House wiring for beginners",
       "named": "For example: {trade} for beginners",
       "other": "For example: Your trade for beginners"
-    }
+    },
+    "kindTitle": "How do you train?",
+    "kindLead": "Tell us whether you train on your own or as a school. Each is checked differently before going live.",
+    "kindChoice": {
+      "individual": "On my own",
+      "institution": "As a school or institute"
+    },
+    "kindChoiceHint": {
+      "individual": "A workshop or salon where you train apprentices yourself. You show your own ID.",
+      "institution": "A vocational school, technical institute or training centre with staff and several courses. You show its registration papers."
+    },
+    "kindLocked": "This was fixed when the listing was sent for review.",
+    "institutionDetails": "About the institution",
+    "institutionKindLabel": "What kind of institution",
+    "institutionKinds": {
+      "private_vocational": "Private vocational school",
+      "public_technical": "Public technical institute",
+      "ngo_or_faith": "NGO, church or community training centre",
+      "company": "Company training centre"
+    },
+    "yearFoundedLabel": "Year founded",
+    "officePhoneLabel": "Office phone",
+    "officeEmailLabel": "Office email",
+    "aboutYouLeadInstitution": "The person signing up for the institution. Staff check your ID and may call the institution. Your ID is never shown on the site.",
+    "authorityLabel": "I am allowed to act for this institution",
+    "authorityHint": "Staff may call the institution to check. A letter from the head helps: you can add it with the documents.",
+    "continueToCampus": "Continue to campus",
+    "campusTitle": "Tell us about the main campus",
+    "campusLead": "Where trainees come to learn. These details become your public listing only after staff approval.",
+    "institutionNameLabel": "Name of the institution",
+    "continueToDocuments": "Continue to documents",
+    "documentsTitle": "Registration documents",
+    "documentsLead": "A photo of at least one of the first three shows the institution is real. Staff check it before your listing goes live.",
+    "documentGroups": {
+      "proof": "Add at least one",
+      "other": "Also helpful"
+    },
+    "documentKinds": {
+      "orc_registration": "Registrar-General (ORC) certificate",
+      "ctvet_registration": "CTVET registration",
+      "ministry_letter": "Letter from a ministry or GES",
+      "tin": "Tax number (TIN)",
+      "authority_letter": "Letter from the head"
+    },
+    "documentHints": {
+      "orc_registration": "The certificate of incorporation or business registration.",
+      "ctvet_registration": "The certificate or letter from CTVET (formerly COTVET).",
+      "ministry_letter": "A letter that recognises the institution, from a ministry or the Ghana Education Service.",
+      "tin": "Optional. The GRA certificate with the institution's TIN.",
+      "authority_letter": "Optional. On letterhead, saying you may sign up for the institution."
+    },
+    "documentNumberLabel": "Number on the document",
+    "documentAdd": "Take or choose a photo",
+    "documentReplace": "Replace",
+    "documentRemove": "Remove",
+    "documentsPrivate": "Documents are private. They are seen only by Fliiptech staff and never shown on the site.",
+    "continueToPhotosLater": "Continue, add documents later",
+    "departmentLabel": "Department",
+    "departmentPlaceholder": "Like Electrical or Fashion"
   },
   "ReportProblem": {
     "title": "Report a problem",
