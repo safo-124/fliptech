@@ -15,6 +15,8 @@ import {
   Clock3,
   DoorOpen,
   Eye,
+  FileText,
+  GraduationCap,
   Hammer,
   Loader2,
   LocateFixed,
@@ -74,11 +76,13 @@ import {
   getTrainerSessionForJoining,
   requestTrainerCode,
   requestTrainerEmailCode,
+  deleteTrainerBusinessDocument,
   deleteTrainerPhoto,
   getTrainerProfileBlockers,
   saveTrainerProfile,
   submitTrainerProfile,
   deleteTrainerLogo,
+  uploadTrainerBusinessDocument,
   uploadTrainerIdentityDocument,
   uploadTrainerLogo,
   uploadTrainerPhoto,
@@ -90,6 +94,8 @@ import {
 import {
   draftFromTrainerProfile,
   EMPTY_TRAINER_DRAFT,
+  INDIVIDUAL_ROLES,
+  INSTITUTION_ROLES,
   plainCedis,
   trainerDraftForStorage,
   trainerDraftSchemaFor,
@@ -97,6 +103,7 @@ import {
   type TrainerDraftForm,
 } from "@/lib/trainer-profile";
 import type {
+  BusinessDocumentKind,
   ProviderPhotoKind,
   Trade,
   TrainerArea,
@@ -121,11 +128,50 @@ function countdown(seconds: number): string {
   return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-type Step = "phone" | "code" | "you" | "workshop" | "photos" | "course" | "review" | "submitted";
+type Step =
+  | "phone"
+  | "code"
+  | "kind"
+  | "you"
+  | "workshop"
+  | "documents"
+  | "photos"
+  | "course"
+  | "review"
+  | "submitted";
 type LocationState = "idle" | "loading" | "success" | "error";
 
 /** The profile steps in order. Their names are in "TrainerJoinWizard.steps". */
-const PROFILE_STEPS = ["you", "workshop", "photos", "course", "review"] as const satisfies readonly Step[];
+const PROFILE_STEPS = ["kind", "you", "workshop", "photos", "course", "review"] as const satisfies readonly Step[];
+/** A school's: the same, with its registration papers after the campus is saved. */
+const INSTITUTION_STEPS = [
+  "kind",
+  "you",
+  "workshop",
+  "documents",
+  "photos",
+  "course",
+  "review",
+] as const satisfies readonly Step[];
+type ProfileStep = (typeof INSTITUTION_STEPS)[number];
+
+function profileSteps(institution: boolean): readonly ProfileStep[] {
+  return institution ? INSTITUTION_STEPS : PROFILE_STEPS;
+}
+
+/** The first step: one person or a school, and the school's own details. */
+const KIND_FIELDS: FieldPath<TrainerDraftForm>[] = [
+  "kind",
+  "institution_kind",
+  "year_founded",
+  "office_phone",
+  "office_email",
+];
+
+/** Any one of the first three shows a school is real; the other two help. */
+const PROOF_DOCUMENTS = ["orc_registration", "ctvet_registration", "ministry_letter"] as const;
+const OTHER_DOCUMENTS = ["tin", "authority_letter"] as const;
+const INSTITUTION_KINDS = ["private_vocational", "public_technical", "ngo_or_faith", "company"] as const;
 
 // Identity comes first, before the workshop. It is four fields and it is the
 // thing the confirming admin is actually deciding on; asking for it last, after
@@ -139,6 +185,7 @@ const IDENTITY_FIELDS: FieldPath<TrainerDraftForm>[] = [
   "full_name",
   "id_document_number",
   "role",
+  "authority_declared",
 ];
 
 const WORKSHOP_FIELDS: FieldPath<TrainerDraftForm>[] = [
@@ -165,6 +212,7 @@ const COURSE_FIELDS: FieldPath<TrainerDraftForm>[] = [
   "trade_id",
   "trade_other",
   "programme_title",
+  "department",
   "fee",
   "duration_weeks",
   "instalments_allowed",
@@ -188,6 +236,7 @@ const COURSE_FIELDS: FieldPath<TrainerDraftForm>[] = [
 
 /** Which step shows a field, so an error the server sends can be taken there. */
 const FIELD_STEPS: ReadonlyArray<readonly [FieldPath<TrainerDraftForm>[], Step]> = [
+  [KIND_FIELDS, "kind"],
   [IDENTITY_FIELDS, "you"],
   [WORKSHOP_FIELDS, "workshop"],
   [COURSE_FIELDS, "course"],
@@ -198,6 +247,13 @@ function stepFor(field: FieldPath<TrainerDraftForm>): Step | null {
 }
 
 const API_FIELD_NAMES: Record<string, FieldPath<TrainerDraftForm>> = {
+  kind: "kind",
+  institution_kind: "institution_kind",
+  year_founded: "year_founded",
+  office_phone: "office_phone",
+  office_email: "office_email",
+  authority_declared: "authority_declared",
+  "programme.department": "department",
   full_name: "full_name",
   role: "role",
   id_document_type: "id_document_type",
@@ -801,9 +857,9 @@ function FormError({id, message}: {id: string; message: string}) {
   );
 }
 
-function Progress({step}: {step: Step}) {
+function Progress({step, steps}: {step: Step; steps: readonly ProfileStep[]}) {
   const t = useTranslations("TrainerJoinWizard");
-  const current = (PROFILE_STEPS as readonly Step[]).indexOf(step);
+  const current = (steps as readonly Step[]).indexOf(step);
   if (current < 0) return null;
 
   return (
@@ -816,11 +872,15 @@ function Progress({step}: {step: Step}) {
           {t("profileSetup")}
         </p>
         <Badge variant="secondary">
-          {t("stepOf", {current: current + 1, total: PROFILE_STEPS.length})}
+          {t("stepOf", {current: current + 1, total: steps.length})}
         </Badge>
       </div>
-      <ol className="mt-4 grid grid-cols-3 gap-2 sm:gap-4">
-        {PROFILE_STEPS.map((item, index) => {
+      <ol
+        className={`mt-4 grid grid-cols-3 gap-2 sm:gap-4 ${
+          steps.length > 6 ? "sm:grid-cols-7" : "sm:grid-cols-6"
+        }`}
+      >
+        {steps.map((item, index) => {
           const complete = index < current;
           const active = index === current;
           return (
@@ -978,6 +1038,9 @@ function TrainerJoinWizardForm() {
   // whether it was filled from the card or still needs typing.
   const [cardRead, setCardRead] = useState<TrainerIdUpload | null>(null);
   const [idPhotoError, setIdPhotoError] = useState<string | null>(null);
+  // A school's papers: the number typed beside each, and any refusal.
+  const [documentNumbers, setDocumentNumbers] = useState<Partial<Record<BusinessDocumentKind, string>>>({});
+  const [documentError, setDocumentError] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   // What the server still needs, other than the three ticks, and which ticks
   // it has not had yet. The review list is these plus any tick not given in
@@ -1102,7 +1165,7 @@ function TrainerJoinWizardForm() {
           } else {
             restoreDraft(ownerOf(who), who?.customer?.name);
             if (!getValues("contact_phone")) setValue("contact_phone", nextSession.phone);
-            setStep("you");
+            setStep("kind");
           }
         }
       })
@@ -1275,7 +1338,7 @@ function TrainerJoinWizardForm() {
         const who = await getWhoami().catch(() => null);
         restoreDraft(ownerOf(who), who?.customer?.name);
         if (!getValues("contact_phone")) setValue("contact_phone", phone);
-        setStep("you");
+        setStep("kind");
       }
       setCode("");
     } catch (reason) {
@@ -1416,6 +1479,35 @@ function TrainerJoinWizardForm() {
     } finally {
       setUploading(false);
       setUploadingKind(null);
+    }
+  }
+
+  async function addBusinessDocument(file: File, kind: BusinessDocumentKind) {
+    setDocumentError(null);
+    setUploading(true);
+    setUploadingKind(kind);
+    try {
+      const business = await uploadTrainerBusinessDocument(file, kind, documentNumbers[kind]?.trim() ?? "");
+      setProfile((current) => (current ? {...current, business} : current));
+      setDocumentNumbers((numbers) => ({...numbers, [kind]: ""}));
+    } catch (reason) {
+      setDocumentError(reason instanceof Error ? reason.message : t("documentUploadFailed"));
+    } finally {
+      setUploading(false);
+      setUploadingKind(null);
+    }
+  }
+
+  async function removeBusinessDocument(documentId: number) {
+    setDocumentError(null);
+    setUploading(true);
+    try {
+      const business = await deleteTrainerBusinessDocument(documentId);
+      setProfile((current) => (current ? {...current, business} : current));
+    } catch (reason) {
+      setDocumentError(reason instanceof Error ? reason.message : t("saveFailed"));
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -1833,6 +1925,16 @@ function TrainerJoinWizardForm() {
     selectedArea && selectedArea.centroid_lat !== null && selectedArea.centroid_lng !== null
       ? {lat: selectedArea.centroid_lat, lng: selectedArea.centroid_lng}
       : null;
+  const kind = watch("kind");
+  const institution = kind === "institution";
+  const steps = profileSteps(institution);
+  const kindLocked = profile?.business?.kind_locked ?? false;
+  const roleChoices = institution ? INSTITUTION_ROLES : INDIVIDUAL_ROLES;
+  const businessDocuments = profile?.business?.documents ?? [];
+  const hasProofDocument = businessDocuments.some(
+    (document) =>
+      (PROOF_DOCUMENTS as readonly string[]).includes(document.kind) && document.status !== "rejected",
+  );
   const idType = watch("id_document_type");
   const idHint = isIdDocumentType(idType) ? ID_NUMBER_HINTS[idType] : null;
   const typedName = watch("full_name");
@@ -1854,18 +1956,186 @@ function TrainerJoinWizardForm() {
 
   return (
     <form onSubmit={saveAndSubmit} noValidate aria-busy={busy}>
-      <Progress step={step} />
+      <Progress step={step} steps={steps} />
 
       {sentBack && sentBack.to === step ? (
         <Alert role="alert" className="mb-5 border-[var(--color-warn)]/25 bg-[var(--color-warn-bg)] text-[var(--color-warn)]">
           <AlertCircle aria-hidden="true" />
           <AlertDescription>
             <b className="block">{t("sentBackTitle", {
-              step: t(`steps.${sentBack.from as "you" | "workshop" | "photos" | "course" | "review"}`),
+              step: t(`steps.${sentBack.from as ProfileStep}`),
             })}</b>
             {sentBack.reason}
           </AlertDescription>
         </Alert>
+      ) : null}
+
+      {step === "kind" ? (
+        <section aria-labelledby="kind-heading">
+          <Card className="overflow-hidden">
+            <CardHeader className="pb-4 sm:px-6 sm:pt-6">
+              <div className="mb-2 grid size-11 place-items-center rounded-xl bg-[var(--color-brand-soft)] text-[var(--color-brand-strong)]">
+                <GraduationCap aria-hidden="true" className="size-5" />
+              </div>
+              <h2
+                id="kind-heading"
+                ref={stepHeadingRef}
+                tabIndex={-1}
+                className="text-xl font-bold tracking-tight outline-none sm:text-2xl"
+              >
+                {t("kindTitle")}
+              </h2>
+              <CardDescription>{t("kindLead")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5 sm:px-6">
+              <fieldset disabled={busy || kindLocked} className="space-y-3">
+                <legend className="sr-only">{t("kindTitle")}</legend>
+                {(
+                  [
+                    ["individual", UserRound],
+                    ["institution", Building2],
+                  ] as const
+                ).map(([value, Icon]) => (
+                  <label
+                    key={value}
+                    htmlFor={`kind-${value}`}
+                    className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-[var(--color-brand)]/20 ${
+                      kind === value
+                        ? "border-[var(--color-brand)] bg-[var(--color-brand-soft)]/55"
+                        : "border-[var(--color-border)] hover:border-[var(--color-border-strong)]"
+                    }`}
+                  >
+                    <input
+                      id={`kind-${value}`}
+                      type="radio"
+                      value={value}
+                      {...register("kind", {
+                        // A role picked for the other kind is asked again.
+                        onChange: () => {
+                          const role = getValues("role");
+                          const allowed: readonly string[] =
+                            value === "institution" ? INSTITUTION_ROLES : INDIVIDUAL_ROLES;
+                          if (role && !allowed.includes(role)) setValue("role", "");
+                        },
+                      })}
+                      className="mt-1 size-5 shrink-0 accent-[var(--color-brand)]"
+                    />
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--color-card)] text-[var(--color-brand-strong)]">
+                      <Icon aria-hidden="true" className="size-5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{t(`kindChoice.${value}`)}</span>
+                      <span className="mt-0.5 block text-sm leading-5 text-[var(--color-muted-foreground)]">
+                        {t(`kindChoiceHint.${value}`)}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+                <FieldError id="kind-error" message={errors.kind?.message} />
+                {kindLocked ? (
+                  <p className="flex items-start gap-1.5 text-xs leading-5 text-[var(--color-muted-foreground)]">
+                    <LockKeyhole aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                    {t("kindLocked")}
+                  </p>
+                ) : null}
+              </fieldset>
+
+              {institution ? (
+                <fieldset disabled={busy} className="space-y-5 border-t border-[var(--color-border)] pt-5">
+                  <legend className="text-sm font-semibold">{t("institutionDetails")}</legend>
+                  <div className="space-y-2">
+                    <Label htmlFor="institution_kind">
+                      {t("institutionKindLabel")}
+                      <RequiredCue />
+                    </Label>
+                    <NativeSelect
+                      id="institution_kind"
+                      {...register("institution_kind")}
+                      aria-invalid={errors.institution_kind ? true : undefined}
+                      aria-describedby={describedBy(errors.institution_kind && "institution-kind-error")}
+                      className={invalidControlClassName}
+                    >
+                      <option value="">{t("chooseOne")}</option>
+                      {INSTITUTION_KINDS.map((value) => (
+                        <option key={value} value={value}>
+                          {t(`institutionKinds.${value}`)}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    <FieldError id="institution-kind-error" message={errors.institution_kind?.message} />
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="year_founded">
+                        {t("yearFoundedLabel")} <OptionalCue />
+                      </Label>
+                      <Input
+                        id="year_founded"
+                        inputMode="numeric"
+                        placeholder="2009"
+                        {...register("year_founded")}
+                        aria-invalid={errors.year_founded ? true : undefined}
+                        aria-describedby={describedBy(errors.year_founded && "year-founded-error")}
+                      />
+                      <FieldError
+                        id="year-founded-error"
+                        message={errors.year_founded?.message}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="office_phone">
+                        {t("officePhoneLabel")} <OptionalCue />
+                      </Label>
+                      <Input
+                        id="office_phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder="0302 123 456"
+                        {...register("office_phone")}
+                        aria-invalid={errors.office_phone ? true : undefined}
+                        aria-describedby={describedBy(errors.office_phone && "office-phone-error")}
+                      />
+                      <FieldError
+                        id="office-phone-error"
+                        message={errors.office_phone?.message}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="office_email">
+                        {t("officeEmailLabel")} <OptionalCue />
+                      </Label>
+                      <Input
+                        id="office_email"
+                        type="email"
+                        inputMode="email"
+                        autoComplete="email"
+                        {...register("office_email")}
+                        aria-invalid={errors.office_email ? true : undefined}
+                        aria-describedby={describedBy(errors.office_email && "office-email-error")}
+                      />
+                      <FieldError
+                        id="office-email-error"
+                        message={errors.office_email?.message}
+                      />
+                    </div>
+                  </div>
+                </fieldset>
+              ) : null}
+            </CardContent>
+            <CardFooter className="sm:px-6">
+              <Button
+                type="button"
+                variant="brand"
+                onClick={() => continueFrom(KIND_FIELDS, "you")}
+                className="w-full"
+              >
+                {t("continue")}
+                <ArrowRight aria-hidden="true" />
+              </Button>
+            </CardFooter>
+          </Card>
+        </section>
       ) : null}
 
       {step === "you" ? (
@@ -1888,7 +2158,7 @@ function TrainerJoinWizardForm() {
               >
                 {t("aboutYouTitle")}
               </h2>
-              <CardDescription>{t("aboutYouLead")}</CardDescription>
+              <CardDescription>{institution ? t("aboutYouLeadInstitution") : t("aboutYouLead")}</CardDescription>
             </CardHeader>
             <CardContent className="sm:px-6">
               <fieldset disabled={busy} className="space-y-5">
@@ -2039,22 +2309,55 @@ function TrainerJoinWizardForm() {
                   </Label>
                   <NativeSelect id="role" {...register("role")} aria-invalid={errors.role ? true : undefined}>
                     <option value="">{t("chooseOne")}</option>
-                    <option value="owner">{t("roles.owner")}</option>
-                    <option value="manager">{t("roles.manager")}</option>
-                    <option value="lead_trainer">{t("roles.lead_trainer")}</option>
+                    {roleChoices.map((role) => (
+                      <option key={role} value={role}>
+                        {t(`roles.${role}`)}
+                      </option>
+                    ))}
                   </NativeSelect>
                   <FieldError id="role-error" message={errors.role?.message} />
                 </div>
+
+                {institution ? (
+                  <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-muted)]/30 p-4">
+                    <Label htmlFor="authority_declared" className="flex min-h-11 cursor-pointer items-center gap-3 leading-5">
+                      <input
+                        id="authority_declared"
+                        type="checkbox"
+                        {...register("authority_declared")}
+                        aria-invalid={errors.authority_declared ? true : undefined}
+                        className="size-5 shrink-0 accent-[var(--color-brand)]"
+                      />
+                      {t("authorityLabel")}
+                    </Label>
+                    <p className="mt-1 pl-8 text-xs leading-5 text-[var(--color-muted-foreground)]">
+                      {t("authorityHint")}
+                    </p>
+                    <FieldError
+                      id="authority-error"
+                      message={errors.authority_declared?.message}
+                    />
+                  </div>
+                ) : null}
               </fieldset>
             </CardContent>
-            <CardFooter className="sm:px-6">
+            <CardFooter className="flex-col gap-3 sm:flex-row sm:px-6">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStep("kind")}
+                className="w-full sm:w-auto"
+              >
+                <ArrowLeft aria-hidden="true" />
+                {t("back")}
+              </Button>
               <Button
                 type="button"
                 variant="brand"
                 onClick={() => continueFrom(IDENTITY_FIELDS, "workshop")}
-                className="w-full"
+                className="w-full sm:flex-1"
               >
-                {t("continueToWorkshop")}
+                {institution ? t("continueToCampus") : t("continueToWorkshop")}
                 <ArrowRight aria-hidden="true" />
               </Button>
             </CardFooter>
@@ -2080,9 +2383,9 @@ function TrainerJoinWizardForm() {
                 tabIndex={-1}
                 className="scroll-mt-24 text-xl font-bold tracking-tight outline-none"
               >
-                {t("workshopTitle")}
+                {institution ? t("campusTitle") : t("workshopTitle")}
               </h2>
-              <CardDescription>{t("workshopLead")}</CardDescription>
+              <CardDescription>{institution ? t("campusLead") : t("workshopLead")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5 sm:px-6">
               <div className="flex items-start gap-2.5 rounded-xl border border-[var(--color-brand)]/15 bg-[var(--color-brand-soft)]/55 p-3.5 text-sm leading-6">
@@ -2096,7 +2399,7 @@ function TrainerJoinWizardForm() {
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="name">
-                    {t("workshopNameLabel")}
+                    {institution ? t("institutionNameLabel") : t("workshopNameLabel")}
                     <RequiredCue />
                   </Label>
                   <Input
@@ -2484,16 +2787,166 @@ function TrainerJoinWizardForm() {
                   const pinPending = !pinConfirmed && getValues("latitude") && getValues("longitude");
                   if (pinPending) setError(t("confirmPinFirst"));
                   if (!valid || pinPending) return;
-                  void saveThenContinue(WORKSHOP_FIELDS, "photos");
+                  void saveThenContinue(WORKSHOP_FIELDS, institution ? "documents" : "photos");
                 }}
                 className="w-full"
               >
-                {busy ? t("saving") : t("continueToPhotos")}
+                {busy ? t("saving") : institution ? t("continueToDocuments") : t("continueToPhotos")}
                 {busy ? (
                   <Loader2 aria-hidden="true" className="animate-spin" />
                 ) : (
                   <ArrowRight aria-hidden="true" />
                 )}
+              </Button>
+            </CardFooter>
+          </Card>
+        </section>
+      ) : null}
+
+      {step === "documents" ? (
+        <section aria-labelledby="documents-heading">
+          <Card className="overflow-hidden">
+            <CardHeader className="pb-4 sm:px-6 sm:pt-6">
+              <div className="mb-2 grid size-11 place-items-center rounded-xl bg-[var(--color-brand-soft)] text-[var(--color-brand-strong)]">
+                <FileText aria-hidden="true" className="size-5" />
+              </div>
+              <h2
+                id="documents-heading"
+                ref={stepHeadingRef}
+                tabIndex={-1}
+                className="text-xl font-bold tracking-tight outline-none sm:text-2xl"
+              >
+                {t("documentsTitle")}
+              </h2>
+              <CardDescription>{t("documentsLead")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6 sm:px-6">
+              {documentError ? <FormError id="document-error" message={documentError} /> : null}
+              {(
+                [
+                  ["proof", PROOF_DOCUMENTS],
+                  ["other", OTHER_DOCUMENTS],
+                ] as const
+              ).map(([group, kinds]) => (
+                <section key={group} aria-labelledby={`documents-${group}`} className="space-y-3">
+                  <h3 id={`documents-${group}`} className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                    {t(`documentGroups.${group}`)}
+                    {group === "proof" ? <NeededBadge done={hasProofDocument} /> : null}
+                  </h3>
+                  {kinds.map((documentKind) => {
+                    const stored = businessDocuments.find((document) => document.kind === documentKind);
+                    const inputId = `document-${documentKind}`;
+                    return (
+                      <div
+                        key={documentKind}
+                        className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-muted)]/30 p-4"
+                      >
+                        <p className="font-semibold">{t(`documentKinds.${documentKind}`)}</p>
+                        <p className="mt-0.5 text-xs leading-5 text-[var(--color-muted-foreground)]">
+                          {t(`documentHints.${documentKind}`)}
+                        </p>
+                        {stored ? (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                            <Badge variant={stored.status === "rejected" ? "warning" : "secondary"}>
+                              {stored.status_label}
+                            </Badge>
+                            {stored.number ? (
+                              <span className="text-[var(--color-muted-foreground)]">{stored.number}</span>
+                            ) : null}
+                            {stored.status === "pending" ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={uploading}
+                                onClick={() => void removeBusinessDocument(stored.id)}
+                              >
+                                <X aria-hidden="true" />
+                                {t("documentRemove")}
+                              </Button>
+                            ) : null}
+                            {stored.review_note ? (
+                              <p className="basis-full text-xs leading-5 text-[var(--color-warn)]">{stored.review_note}</p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                        {stored?.status === "accepted" ? null : (
+                          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+                            {documentKind === "authority_letter" ? null : (
+                              <div className="min-w-0 flex-1 space-y-2">
+                                <Label htmlFor={`${inputId}-number`}>
+                                  {t("documentNumberLabel")} <OptionalCue />
+                                </Label>
+                                <Input
+                                  id={`${inputId}-number`}
+                                  autoComplete="off"
+                                  spellCheck={false}
+                                  value={documentNumbers[documentKind] ?? ""}
+                                  onChange={(event) =>
+                                    setDocumentNumbers((numbers) => ({
+                                      ...numbers,
+                                      [documentKind]: event.target.value,
+                                    }))
+                                  }
+                                />
+                              </div>
+                            )}
+                            {uploadingKind === documentKind ? (
+                              <p role="status" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
+                                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                                {t("uploading")}
+                              </p>
+                            ) : (
+                              <label
+                                htmlFor={inputId}
+                                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-card)] px-4 text-sm font-semibold hover:border-[var(--color-brand)] focus-within:ring-3 focus-within:ring-[var(--color-brand)]/20"
+                              >
+                                <Camera aria-hidden="true" className="size-4" />
+                                {stored ? t("documentReplace") : t("documentAdd")}
+                                <input
+                                  id={inputId}
+                                  type="file"
+                                  accept="image/*"
+                                  disabled={uploading}
+                                  className="sr-only"
+                                  onChange={(event) => {
+                                    const file = event.target.files?.[0];
+                                    event.target.value = "";
+                                    if (file) void addBusinessDocument(file, documentKind);
+                                  }}
+                                />
+                              </label>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </section>
+              ))}
+              <p className="flex items-start gap-1.5 text-xs leading-5 text-[var(--color-muted-foreground)]">
+                <LockKeyhole aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                {t("documentsPrivate")}
+              </p>
+            </CardContent>
+            <CardFooter className="flex-col gap-3 sm:flex-row sm:px-6">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStep("workshop")}
+                className="w-full sm:w-auto"
+              >
+                <ArrowLeft aria-hidden="true" />
+                {t("back")}
+              </Button>
+              <Button
+                type="button"
+                variant="brand"
+                onClick={() => setStep("photos")}
+                className="w-full sm:flex-1"
+              >
+                {hasProofDocument ? t("continueToPhotos") : t("continueToPhotosLater")}
+                <ArrowRight aria-hidden="true" />
               </Button>
             </CardFooter>
           </Card>
@@ -2623,7 +3076,7 @@ function TrainerJoinWizardForm() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setStep("workshop")}
+                onClick={() => setStep(institution ? "documents" : "workshop")}
                 className="w-full sm:w-auto"
               >
                 <ArrowLeft aria-hidden="true" />
@@ -2739,6 +3192,24 @@ function TrainerJoinWizardForm() {
                   />
                   <FieldError id="programme-title-error" message={errors.programme_title?.message} />
                 </div>
+                {institution ? (
+                  <div className="space-y-2">
+                    <Label htmlFor="department">
+                      {t("departmentLabel")} <OptionalCue />
+                    </Label>
+                    <Input
+                      id="department"
+                      placeholder={t("departmentPlaceholder")}
+                      {...register("department")}
+                      aria-invalid={Boolean(errors.department)}
+                      aria-describedby={describedBy(errors.department && "department-error")}
+                    />
+                    <FieldError
+                      id="department-error"
+                      message={errors.department?.message}
+                    />
+                  </div>
+                ) : null}
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">

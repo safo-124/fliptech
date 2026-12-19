@@ -43,6 +43,7 @@ from . import admin_upload, owner_messages, queues, team, video_uploads
 from .admin_outbox import OwnerMessagesAdminMixin
 from .lifecycle import (
     ProviderTransitionError,
+    UncheckedInstitutionError,
     UnconfirmedTrainerError,
     publish_provider,
     request_provider_changes,
@@ -50,6 +51,7 @@ from .lifecycle import (
     suspend_complained_about,
 )
 from .models import (
+    BusinessDocument,
     CentreReview,
     Complaint,
     GovernmentStatus,
@@ -400,6 +402,16 @@ class ProviderAdmin(
                 ),
             },
         ),
+        (
+            "Institution",
+            {
+                "fields": ("institution_summary",),
+                "description": (
+                    "Filled in only when a school or training institute signed up. A school is "
+                    "published only once one of its registration documents is accepted."
+                ),
+            },
+        ),
         ("Contact", {"fields": ("owner_name", "owner_phone", "contact_phone")}),
         (
             "The master",
@@ -457,6 +469,7 @@ class ProviderAdmin(
     )
     readonly_fields = (
         "review_flags",
+        "institution_summary",
         "status",
         "photos_waiting",
         "submitted_at",
@@ -465,6 +478,34 @@ class ProviderAdmin(
         "declared_accurate_at",
         "site_visit_consent_at",
     )
+
+    @admin.display(description="Institution")
+    def institution_summary(self, obj):
+        business = getattr(obj, "business", None) if obj else None
+        if business is None or not business.is_institution:
+            return "An individual trainer, not an institution."
+        documents = list(business.documents.all())
+        rows = format_html_join(
+            "",
+            '<li><a href="{}">{}</a> · {} · {}</li>',
+            (
+                (
+                    reverse("admin:providers_businessdocument_change", args=[d.pk]),
+                    d.get_kind_display(),
+                    d.number or "no number given",
+                    d.get_status_display(),
+                )
+                for d in documents
+            ),
+        )
+        return format_html(
+            "<p><strong>{}</strong> · {}</p><p>Office: {} {}</p><p>Documents:</p><ul>{}</ul>",
+            business.get_institution_kind_display() or "Kind not given",
+            f"founded {business.year_founded}" if business.year_founded else "year not given",
+            business.office_phone or "no phone",
+            business.office_email or "",
+            rows or format_html("<li>{}</li>", "None uploaded yet."),
+        )
 
     @admin.display(description="Review flags")
     def review_flags(self, obj):
@@ -788,12 +829,16 @@ class ProviderAdmin(
         skipped = 0
         photos = 0
         unconfirmed = []
+        unchecked = []
         for provider in queryset:
             try:
                 published = publish_provider(provider, actor=request.user)
                 photos += published.photos_approved
             except UnconfirmedTrainerError:
                 unconfirmed.append(provider.name)
+                continue
+            except UncheckedInstitutionError:
+                unchecked.append(provider.name)
                 continue
             except ProviderTransitionError:
                 skipped += 1
@@ -810,6 +855,15 @@ class ProviderAdmin(
                 "Not published, because the trainer who submitted it is not confirmed yet: "
                 + ", ".join(unconfirmed)
                 + ". Confirm the trainer under Trainer accounts first.",
+                level=messages.WARNING,
+            )
+        if unchecked:
+            self.message_user(
+                request,
+                "Not published, because none of the institution's registration documents "
+                "has been accepted yet: "
+                + ", ".join(unchecked)
+                + ". Check them under Businesses first.",
                 level=messages.WARNING,
             )
         if skipped:
@@ -1663,6 +1717,109 @@ class ProviderEvidenceAdmin(admin.ModelAdmin):
     search_fields = ("provider__name",)
     autocomplete_fields = ("provider", "verification")
     readonly_fields = ("exif_stripped",)
+
+
+@admin.register(BusinessDocument)
+class BusinessDocumentAdmin(SimpleHistoryAdmin):
+    """An institution's registration papers, checked by staff before it goes live.
+
+    The file is private: it is shown only through `document_file`, behind the
+    admin login and this model's view permission, never at an address of its own.
+    """
+
+    list_display = ("business", "kind", "number", "status", "uploaded_by", "created_at")
+    list_filter = ("status", "kind")
+    search_fields = ("business__name", "number")
+    list_select_related = ("business", "uploaded_by")
+    fields = (
+        "business",
+        "kind",
+        "number",
+        "document_preview",
+        "uploaded_by",
+        "status",
+        "review_note",
+        "reviewed_by",
+        "reviewed_at",
+    )
+    readonly_fields = (
+        "business",
+        "kind",
+        "number",
+        "document_preview",
+        "uploaded_by",
+        "status",
+        "reviewed_by",
+        "reviewed_at",
+    )
+    actions = ("accept_documents", "reject_documents")
+
+    def has_add_permission(self, request):
+        # Uploaded by the institution itself, from the sign-up.
+        return False
+
+    def get_urls(self):
+        return [
+            path(
+                "<int:pk>/file/",
+                self.admin_site.admin_view(self.document_file),
+                name="providers_businessdocument_file",
+            ),
+            *super().get_urls(),
+        ]
+
+    def document_file(self, request, pk):
+        document = get_object_or_404(BusinessDocument, pk=pk)
+        if not self.has_view_permission(request, document):
+            raise PermissionDenied
+        if not document.file:
+            raise Http404
+        response = serve_private_file(request, document.file)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    @admin.display(description="Document")
+    def document_preview(self, obj):
+        if not obj or not obj.file:
+            return "No file."
+        url = reverse("admin:providers_businessdocument_file", args=[obj.pk])
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener">'
+            '<img src="{}" alt="" style="max-width:420px;max-height:420px;border-radius:8px">'
+            "</a>",
+            url,
+            url,
+        )
+
+    def _review(self, request, queryset, status):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        updated = 0
+        for document in queryset.select_related("business"):
+            if document.status == status:
+                continue
+            document.status = status
+            document.reviewed_by = request.user
+            document.reviewed_at = timezone.now()
+            document._change_reason = f"Marked {status} in the back office."
+            document.save(update_fields=["status", "reviewed_by", "reviewed_at", "updated_at"])
+            updated += 1
+        return updated
+
+    @admin.action(description="Accept the selected documents")
+    def accept_documents(self, request, queryset):
+        updated = self._review(request, queryset, BusinessDocument.Status.ACCEPTED)
+        self.message_user(request, f"{updated} document(s) accepted.")
+
+    @admin.action(description="Reject the selected documents")
+    def reject_documents(self, request, queryset):
+        updated = self._review(request, queryset, BusinessDocument.Status.REJECTED)
+        self.message_user(
+            request,
+            f"{updated} document(s) rejected. Write the reason in each one's review note, "
+            "so the institution sees what to fix.",
+            level=messages.WARNING,
+        )
 
 
 @admin.register(TrainerAccount)

@@ -63,8 +63,8 @@ def owned_profile_queryset(account):
             trainer_memberships__trainer=account,
             trainer_memberships__role=ProviderMembership.Role.OWNER,
         )
-        .select_related("area", "area__region")
-        .prefetch_related("programmes__trade", "programmes__intakes")
+        .select_related("area", "area__region", "business")
+        .prefetch_related("programmes__trade", "programmes__intakes", "business__documents")
         .distinct()
     )
 
@@ -241,6 +241,11 @@ def save_owned_profile(*, account, actor, validated_data):
         "id_document_number": validated_data.pop("id_document_number", ""),
     }
     data_consent = validated_data.pop("data_consent", False)
+    # And these to the business the listing belongs to.
+    business_values = {
+        field: validated_data.pop(field) for field in BUSINESS_FIELDS if field in validated_data
+    }
+    authority_declared = validated_data.pop("authority_declared", False)
 
     # Declarations arrive as booleans and are stored as the moment they were
     # made. Once set they are not cleared by a later save that happens to send
@@ -257,6 +262,9 @@ def save_owned_profile(*, account, actor, validated_data):
             account_changed = True
     if data_consent and account.data_consent_at is None:
         account.data_consent_at = now
+        account_changed = True
+    if authority_declared and account.authority_declared_at is None:
+        account.authority_declared_at = now
         account_changed = True
     if account_changed:
         account.full_clean()
@@ -326,6 +334,8 @@ def save_owned_profile(*, account, actor, validated_data):
             actor=actor,
             reason=reason,
         )
+
+    _save_business(provider, business_values, actor=actor)
 
     if programme_data is None:
         # Saved before the course step. Whatever course the profile already
@@ -398,6 +408,50 @@ def save_owned_profile(*, account, actor, validated_data):
 MIN_PHOTOS_TO_SUBMIT = 2
 
 
+BUSINESS_FIELDS = ("kind", "institution_kind", "year_founded", "office_phone", "office_email")
+
+
+def _save_business(provider, values, *, actor):
+    """Who signed up, on the business the listing belongs to.
+
+    The kind is fixed at the first submission: staff checked an individual's ID
+    or an institution's documents, and switching afterwards would put a listing
+    live on checks made for something else. Before then it can change freely,
+    because somebody who tapped the wrong card has typed nothing yet that
+    depends on it.
+
+    An institution's business carries the listing's name, so the school's name
+    is one thing in the back office and on the page. An individual's keeps the
+    name it was given when it was made.
+    """
+    from .models import Business
+
+    if not values:
+        return
+    business = Business.objects.select_for_update().get(pk=provider.business_id)
+    if "kind" in values and (provider.submitted_at or provider.published_at):
+        if values["kind"] != business.kind:
+            raise TrainerProfileConflict(
+                _(
+                    "Whether you train on your own or as an institution cannot be "
+                    "changed after the listing was sent for review."
+                )
+            )
+        values = {k: v for k, v in values.items() if k != "kind"}
+    for field, value in values.items():
+        setattr(business, field, "" if value is None and field != "year_founded" else value)
+    if business.kind == Business.Kind.INDIVIDUAL:
+        # Institution details mean nothing for one person's yard; not kept.
+        business.institution_kind = ""
+        business.year_founded = None
+        business.office_phone = ""
+        business.office_email = ""
+    else:
+        business.name = provider.name
+    business.full_clean()
+    _history_save(business, actor=actor, reason="Trainer updated who is signing up")
+
+
 def missing_declarations(provider, account):
     """The three ticks still to give, by field name, for the review step's live list."""
     missing = []
@@ -424,8 +478,14 @@ def submission_blockers(provider, account, *, declarations=True):
 
     if not account.full_name.strip():
         blockers.append(_("Add your full name."))
+    business = provider.business
+    institution = business is not None and business.is_institution
     if not account.role:
-        blockers.append(_("Say whether you are the owner, the manager or the lead trainer."))
+        blockers.append(
+            _("Say whether you are the head, an administrator or the lead trainer.")
+            if institution
+            else _("Say whether you are the owner, the manager or the lead trainer.")
+        )
     if not account.id_document_type or not account.id_document_number.strip():
         blockers.append(_("Add your ID type and number."))
     elif problem := id_number_problem(account.id_document_type, account.id_document_number):
@@ -451,6 +511,9 @@ def submission_blockers(provider, account, *, declarations=True):
     if not provider.landmark.strip():
         blockers.append(_("Add the nearest landmark, so we can find the workshop."))
 
+    if institution:
+        blockers += institution_blockers(business, account)
+
     if not declarations:
         return blockers
     if provider.declared_accurate_at is None:
@@ -461,6 +524,60 @@ def submission_blockers(provider, account, *, declarations=True):
         blockers.append(_("Accept how we handle your personal information."))
 
     return blockers
+
+
+def institution_blockers(business, account):
+    """What a school must add on top of what every trainer adds."""
+    from .models import BusinessDocument
+
+    blockers = []
+    if not business.institution_kind:
+        blockers.append(_("Say what kind of institution it is."))
+    has_proof = business.documents.filter(kind__in=BusinessDocument.PROOF_KINDS).exclude(
+        status=BusinessDocument.Status.REJECTED
+    )
+    if not has_proof.exists():
+        blockers.append(
+            _(
+                "Add a photo of your business registration, CTVET registration, "
+                "or a letter from the ministry or GES."
+            )
+        )
+    if account.authority_declared_at is None:
+        blockers.append(_("Confirm that you are allowed to act for this institution."))
+    return blockers
+
+
+def business_payload(provider, account=None):
+    """Who signed up, and the institution's documents without any link to them.
+
+    Like the ID photo, a document is described (its kind, number and where its
+    check has got to) and never linked: the files are private.
+    """
+    business = provider.business
+    if business is None:
+        return None
+    return {
+        "kind": business.kind,
+        "kind_locked": bool(provider.submitted_at or provider.published_at),
+        "institution_kind": business.institution_kind,
+        "year_founded": business.year_founded,
+        "office_phone": str(business.office_phone or ""),
+        "office_email": business.office_email,
+        "authority_declared": bool(account and account.authority_declared_at),
+        "documents": [
+            {
+                "id": document.pk,
+                "kind": document.kind,
+                "kind_label": document.get_kind_display(),
+                "number": document.number,
+                "status": document.status,
+                "status_label": document.get_status_display(),
+                "review_note": document.review_note,
+            }
+            for document in business.documents.all()
+        ],
+    }
 
 
 def _identity_payload(provider, account):
@@ -512,6 +629,7 @@ def serialize_profile(provider, account=None):
             },
             "trade_other": programme.trade_other,
             "title": programme.title,
+            "department": programme.department,
             "fee": format(programme.fee, ".2f"),
             "instalments_allowed": programme.instalments_allowed,
             "instalment_count": programme.instalment_count,
@@ -603,6 +721,7 @@ def serialize_profile(provider, account=None):
             for photo in provider.photos.all()
         ],
         "identity": _identity_payload(provider, account),
+        "business": business_payload(provider, account),
         "programme": programme_payload,
         # How many courses the centre has, paused ones included.
         "course_count": len(programmes),

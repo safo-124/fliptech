@@ -145,6 +145,8 @@ from providers.trainer_team_views import (
     TrainerTeamView,
 )
 from providers.trainer_uploads import (
+    TrainerBusinessDocumentDeleteView,
+    TrainerBusinessDocumentsView,
     TrainerIdentityDocumentView,
     TrainerLogoView,
     TrainerPhotoDeleteView,
@@ -275,6 +277,17 @@ urlpatterns = [
         "trainer/profile/identity/",
         TrainerIdentityDocumentView.as_view(),
         name="trainer-identity-document",
+    ),
+    # A school's registration documents: private, like the ID photo.
+    path(
+        "trainer/profile/documents/",
+        TrainerBusinessDocumentsView.as_view(),
+        name="trainer-business-documents",
+    ),
+    path(
+        "trainer/profile/documents/<int:document_id>/",
+        TrainerBusinessDocumentDeleteView.as_view(),
+        name="trainer-business-document-delete",
     ),
     # Teaching videos, uploaded here in pieces, encoded here, and reviewed
     # one by one. See providers/videos.py.

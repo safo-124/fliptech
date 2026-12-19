@@ -188,6 +188,9 @@ class Programme(TimeStampedModel):
     trade_other = models.CharField(max_length=80, blank=True)
 
     title = models.CharField(max_length=200)
+    # A school's own grouping ("Fashion", "Engineering"), shown on its page.
+    # Empty for a workshop that teaches one trade, which is most of them.
+    department = models.CharField(max_length=80, blank=True)
 
     # Cedis. A listing with no fee shown is what makes a trainee give up
     # (Section 03), so this is required rather than nullable.

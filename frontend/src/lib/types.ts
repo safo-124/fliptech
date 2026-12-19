@@ -439,6 +439,8 @@ export type TrainerProgramme = {
   /** The trainer's own words when the trade is "Other". */
   trade_other?: string;
   title: string;
+  /** A school's department, like "Electrical". Blank for one person. */
+  department?: string;
   fee: string | number;
   instalments_allowed: boolean;
   instalment_count?: number | null;
@@ -506,11 +508,47 @@ export type TrainerProfile = {
   photos: TrainerPhoto[];
   identity: TrainerIdentity | null;
   programme: TrainerProgramme | null;
+  /** Who signed up: one person, or a school. Absent from older servers. */
+  business?: TrainerBusiness | null;
+};
+
+/** Mirrors Business.Kind and Business.InstitutionKind in the backend. */
+export type TrainerBusinessKind = "individual" | "institution";
+export type InstitutionKind = "private_vocational" | "public_technical" | "ngo_or_faith" | "company";
+/** Mirrors BusinessDocument.Kind. The first three each prove a school is real. */
+export type BusinessDocumentKind =
+  | "orc_registration"
+  | "ctvet_registration"
+  | "ministry_letter"
+  | "tin"
+  | "authority_letter";
+
+/** An institution's paper as the owner sees it. Never with an address: it is private. */
+export type TrainerBusinessDocument = {
+  id: number;
+  kind: BusinessDocumentKind;
+  kind_label: string;
+  number: string;
+  status: "pending" | "accepted" | "rejected";
+  status_label: string;
+  review_note: string;
+};
+
+export type TrainerBusiness = {
+  kind: TrainerBusinessKind;
+  /** Fixed once the listing was sent for review. */
+  kind_locked: boolean;
+  institution_kind: InstitutionKind | "";
+  year_founded: number | null;
+  office_phone: string;
+  office_email: string;
+  authority_declared: boolean;
+  documents: TrainerBusinessDocument[];
 };
 
 export type TrainerPremisesTenure = "owned" | "rented" | "shared";
 
-export type TrainerRole = "owner" | "manager" | "lead_trainer";
+export type TrainerRole = "owner" | "manager" | "lead_trainer" | "head" | "administrator";
 
 export type TrainerIdDocument = "ghana_card" | "passport" | "voter_id";
 
